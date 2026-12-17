@@ -16,7 +16,11 @@ pkg_check_modules(DBUS1 REQUIRED IMPORTED_TARGET dbus-1)
 find_package(LayerShellQt REQUIRED)
 qt_standard_project_setup(REQUIRES 6.8)
 
-qt_add_executable(dynamic-island src/main.cpp)
+qt_add_executable(dynamic-island
+    src/main.cpp
+    src/instanceguard.cpp
+    src/instanceguard.h
+)
 qt_add_qml_module(dynamic-island
     URI Island
     SOURCES src/inputregion.h src/inputregion.cpp src/notifier.h src/notifier.cpp src/systemstatus.h src/systemstatus.cpp src/systemstats.h src/systemstats.cpp src/appconfig.h src/appconfig.cpp src/calendarsource.h src/calendarsource.cpp src/clipboardhistory.h src/clipboardhistory.cpp src/notesstore.h src/notesstore.cpp src/todostore.h src/todostore.cpp src/covercolor.h src/covercolor.cpp src/blursettings.h src/blursettings.cpp src/windowactivator.h src/windowactivator.cpp src/notificationwatcher.h src/notificationwatcher.cpp src/notificationlog.h src/notificationlog.cpp src/bluetoothwatcher.h src/bluetoothwatcher.cpp src/plasmasettings.h src/plasmasettings.cpp src/camerawatcher.h src/camerawatcher.cpp src/capslockwatcher.h src/capslockwatcher.cpp src/updateswatcher.h src/updateswatcher.cpp src/jobwatcher.h src/jobwatcher.cpp src/fullscreenwatcher.h src/fullscreenwatcher.cpp src/panelshortcut.h src/panelshortcut.cpp src/mpriseeks.h src/mpriseeks.cpp src/soundplayer.h src/soundplayer.cpp
@@ -65,6 +69,11 @@ qt_add_executable(tst_appconfig tests/cpp/tst_appconfig.cpp src/appconfig.cpp sr
 target_include_directories(tst_appconfig PRIVATE src)
 target_link_libraries(tst_appconfig PRIVATE Qt6::Test Qt6::Qml)
 add_test(NAME cpp_appconfig COMMAND tst_appconfig)
+
+qt_add_executable(tst_instanceguard tests/cpp/tst_instanceguard.cpp src/instanceguard.cpp src/instanceguard.h)
+target_include_directories(tst_instanceguard PRIVATE src)
+target_link_libraries(tst_instanceguard PRIVATE Qt6::Test Qt6::Core)
+add_test(NAME cpp_instanceguard COMMAND tst_instanceguard)
 
 qt_add_executable(tst_clipboard tests/cpp/tst_clipboard.cpp src/clipboardhistory.cpp src/clipboardhistory.h)
 target_include_directories(tst_clipboard PRIVATE src)

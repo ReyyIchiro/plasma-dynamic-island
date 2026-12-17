@@ -757,4 +757,6 @@ Window {
         PlasmaSettings.setOsdEnabled(!islandLevels)
         PlasmaSettings.setPopupsEnabled(!islandNotifications)
     }
+    // Fallback when the window is destroyed by QML teardown rather than through main.cpp's aboutToQuit.
+    Component.onDestruction: PlasmaSettings.restoreAll()
 }

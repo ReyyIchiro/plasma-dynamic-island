@@ -15,6 +15,8 @@
 #include <QFile>
 #include <QTemporaryDir>
 #include <QTest>
+#include <KConfig>
+#include <KConfigGroup>
 
 namespace
 {
@@ -342,6 +344,150 @@ private Q_SLOTS:
         s.setPopupsEnabled(true);
         QCOMPARE(s.popupsEnabled(QStringLiteral("discord")), true);
         QCOMPARE(s.popupsEnabled(QStringLiteral("org.telegram.desktop")), true);
+    }
+
+    void testPlasmaSettingsKeepsUserChoicesAndRecoversAfterCrash()
+    {
+        QTemporaryDir dir;
+        const QString plasmarc = dir.filePath(QStringLiteral("plasmarc"));
+        const QString notifyrc = dir.filePath(QStringLiteral("plasmanotifyrc"));
+        const QString state = dir.filePath(QStringLiteral("dynamic-island-plasma-state.json"));
+        {
+            QFile f(plasmarc);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("[OSD]\nEnabled=true\n");
+        }
+        {
+            QFile f(notifyrc);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("[Applications][muted]\nShowPopups=false\nSeen=true\n\n"
+                    "[Applications][loud]\nShowPopups=true\nSeen=true\n\n"
+                    "[Applications][default]\nSeen=true\n");
+        }
+
+        {
+            PlasmaSettings s(dir.path());
+            QVERIFY(!s.hasSavedState());
+            s.setOsdEnabled(false);
+            QCOMPARE(s.osdEnabled(), false);
+            s.setPopupsEnabled(false);
+            QVERIFY(!s.popupsEnabled(QStringLiteral("muted")));
+            QVERIFY(!s.popupsEnabled(QStringLiteral("loud")));
+            QVERIFY(!s.popupsEnabled(QStringLiteral("default")));
+            s.hidePopupsFor(QStringLiteral("newapp"));
+            QVERIFY(!s.popupsEnabled(QStringLiteral("newapp")));
+            QVERIFY(s.hasSavedState());
+            QVERIFY(QFile::exists(state));
+            const auto forbidden = QFileDevice::ReadGroup | QFileDevice::WriteGroup | QFileDevice::ExeGroup
+                | QFileDevice::ReadOther | QFileDevice::WriteOther | QFileDevice::ExeOther;
+            QVERIFY(!(QFile::permissions(state) & forbidden));
+            // Destroyed without restoring: the recovery file must survive a crash.
+        }
+        QVERIFY(QFile::exists(state));
+
+        // The next start heals the crashed run back to the user's exact original values.
+        {
+            PlasmaSettings healed(dir.path());
+            QVERIFY(!healed.hasSavedState());
+            QVERIFY(!QFile::exists(state));
+            QCOMPARE(healed.osdEnabled(), true);
+            QCOMPARE(healed.popupsEnabled(QStringLiteral("muted")), false);
+            QCOMPARE(healed.popupsEnabled(QStringLiteral("loud")), true);
+            QCOMPARE(healed.popupsEnabled(QStringLiteral("default")), true);
+            KConfig notify(notifyrc, KConfig::NoGlobals);
+            KConfigGroup apps(&notify, QStringLiteral("Applications"));
+            QVERIFY(apps.group(QStringLiteral("muted")).hasKey(QStringLiteral("ShowPopups")));
+            QVERIFY(apps.group(QStringLiteral("loud")).hasKey(QStringLiteral("ShowPopups")));
+            QVERIFY(!apps.group(QStringLiteral("default")).hasKey(QStringLiteral("ShowPopups")));
+            QVERIFY(!apps.hasGroup(QStringLiteral("newapp")));
+            KConfig rc(plasmarc, KConfig::NoGlobals);
+            KConfigGroup osd(&rc, QStringLiteral("OSD"));
+            QVERIFY(osd.hasKey(QStringLiteral("Enabled")));
+            QCOMPARE(osd.readEntry(QStringLiteral("Enabled"), false), true);
+        }
+    }
+
+    void testPlasmaSettingsRestoresAbsentOsdKey()
+    {
+        QTemporaryDir dir;
+        const QString plasmarc = dir.filePath(QStringLiteral("plasmarc"));
+        {
+            QFile f(plasmarc);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("[Theme]\nName=breeze\n");
+        }
+        PlasmaSettings s(dir.path());
+        s.setOsdEnabled(false);
+        QCOMPARE(s.osdEnabled(), false);
+        QVERIFY(s.hasSavedState());
+        QVERIFY(s.restoreAll());
+        QVERIFY(!s.hasSavedState());
+        KConfig rc(plasmarc, KConfig::NoGlobals);
+        QVERIFY(!KConfigGroup(&rc, QStringLiteral("OSD")).hasKey(QStringLiteral("Enabled")));
+        // An absent key means Plasma's default (enabled).
+        QCOMPARE(s.osdEnabled(), true);
+    }
+
+    void testPlasmaSettingsIgnoresCorruptRecoveryFile()
+    {
+        QTemporaryDir dir;
+        const QString plasmarc = dir.filePath(QStringLiteral("plasmarc"));
+        const QString state = dir.filePath(QStringLiteral("dynamic-island-plasma-state.json"));
+        {
+            QFile f(plasmarc);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("[OSD]\nEnabled=true\n");
+        }
+        {
+            QFile f(state);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("{not json");
+        }
+        PlasmaSettings s(dir.path());
+        QVERIFY(!QFile::exists(state));
+        QVERIFY(!s.hasSavedState());
+        QCOMPARE(s.osdEnabled(), true);
+        // A fresh snapshot still works after the bad file is discarded.
+        s.setOsdEnabled(false);
+        QCOMPARE(s.osdEnabled(), false);
+        QVERIFY(QFile::exists(state));
+        QVERIFY(s.restoreAll());
+        QCOMPARE(s.osdEnabled(), true);
+    }
+
+    void testPlasmaSettingsLeavesAlreadyDisabledFeaturesAlone()
+    {
+        QTemporaryDir dir;
+        const QString plasmarc = dir.filePath(QStringLiteral("plasmarc"));
+        const QString notifyrc = dir.filePath(QStringLiteral("plasmanotifyrc"));
+        {
+            QFile f(plasmarc);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("[OSD]\nEnabled=false\n");
+        }
+        {
+            QFile f(notifyrc);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            f.write("[Applications][muted]\nShowPopups=false\nSeen=true\n");
+        }
+        PlasmaSettings s(dir.path());
+        // Starting with our features off must not turn the user's own settings on.
+        s.setOsdEnabled(true);
+        QCOMPARE(s.osdEnabled(), false);
+        s.setPopupsEnabled(true);
+        QVERIFY(!s.popupsEnabled(QStringLiteral("muted")));
+
+        // Suppressing a box that is already off must not claim ownership of it.
+        s.setOsdEnabled(false);
+        QVERIFY(!s.hasSavedState());
+        s.setPopupsEnabled(false);
+        QVERIFY(!s.popupsEnabled(QStringLiteral("muted")));
+        s.hidePopupsFor(QStringLiteral("newapp"));
+        QVERIFY(!s.popupsEnabled(QStringLiteral("newapp")));
+        QVERIFY(s.restoreAll());
+        QCOMPARE(s.osdEnabled(), false);
+        QVERIFY(!s.popupsEnabled(QStringLiteral("muted")));
+        QCOMPARE(s.popupsEnabled(QStringLiteral("newapp")), true);
     }
 
     void testJobReadProps()

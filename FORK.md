@@ -1,15 +1,16 @@
-# Catatan fork lokal: `plasma-dynamic-island`
+# Catatan fork: `plasma-dynamic-island`
 
-Repo ini adalah fork lokal dari [Alnyz/dynamic-island](https://github.com/Alnyz/dynamic-island)
-(MIT) untuk laptop CachyOS + KDE Plasma 6 Wayland ini. Nama folder/rencana repo adalah
-`plasma-dynamic-island`, tetapi **identitas aplikasi sengaja tetap memakai nama upstream**
-(`dynamic-island`) supaya sinkronisasi upstream tetap mudah dan semua path, shortcut, D-Bus,
-serta pengaturan Plasma yang sudah ada tetap cocok.
+Repo ini adalah fork dari [Alnyz/dynamic-island](https://github.com/Alnyz/dynamic-island)
+(MIT) untuk laptop CachyOS + KDE Plasma 6 Wayland. Fork ini disimpan di
+[ReyyIchiro/plasma-dynamic-island](https://github.com/ReyyIchiro/plasma-dynamic-island).
+Nama repo adalah `plasma-dynamic-island`, tetapi **identitas aplikasi sengaja tetap memakai
+nama upstream** (`dynamic-island`) supaya sinkronisasi upstream tetap mudah dan semua path,
+shortcut, D-Bus, serta pengaturan Plasma yang sudah ada tetap cocok.
 
-- Remote git saat ini hanya `upstream` → `https://github.com/Alnyz/dynamic-island.git`.
-- Branch kerja: `main` (di atas commit upstream `9f8ac77`, ditambah commit lokal fork ini).
-- Belum ada push ke GitHub. Saat siap, buat repo sendiri lalu tambahkan sebagai remote `origin`
-  (lihat bagian [Fork ke GitHub nanti](#fork-ke-github-nanti)).
+- Remote git: `origin` → `https://github.com/ReyyIchiro/plasma-dynamic-island.git`,
+  `upstream` → `https://github.com/Alnyz/dynamic-island.git`.
+- Branch kerja: `main` (di atas commit upstream `9f8ac77`, ditambah commit lokal fork ini;
+  `main` melacak `origin/main`).
 
 ## 1. Apa yang dilakukan upstream
 
@@ -83,7 +84,12 @@ Semua perubahan lokal ditulis dalam commit terpisah di atas upstream. Ringkasnya
 4. **Autostart lebih aman** (`src/appconfig.cpp`)
    - Path executable di `Exec=` dikutip sesuai aturan Desktop Entry (termasuk escape `"`, `\`,
      `` ` ``, `$`, dan `%`), ditulis atomik lewat `QSaveFile`.
-5. **Test**: `tests/cpp/tst_instanceguard.cpp` baru; test PlasmaSettings (pilihan pengguna,
+5. **Selalu tampil di layar utama** (`src/main.cpp`)
+   - Qt memilih layar berdasarkan posisi (0, 0), yang di setup multi-monitor bisa monitor
+     eksternal di atas laptop, bukan layar utama KDE. Window QML dan permukaan LayerShellQt
+     sekarang dipasang eksplisit ke `QGuiApplication::primaryScreen()` (di laptop ini `eDP-1`),
+     sehingga island muncul di layar utama dan tetap mengikuti layar tersebut.
+6. **Test**: `tests/cpp/tst_instanceguard.cpp` baru; test PlasmaSettings (pilihan pengguna,
    pemulihan setelah "crash", OSD yang sudah off), test permission folder/file, dan test
    quoting autostart.
 
@@ -235,20 +241,27 @@ Konvensi commit upstream (lihat `CONTRIBUTING.md`): pesan lowercase `type: ringk
 perubahan untuk pengguna`, tipe `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `build`,
 `chore`. Satu topik per commit/PR; perubahan perilaku disertai test.
 
-## 7. Fork ke GitHub nanti
+## 7. Repo GitHub dan sinkronisasi fork
 
-Saat ingin menyimpan fork di GitHub (tidak dilakukan sekarang):
+Fork ini sudah dibuat sebagai repo publik di
+[`ReyyIchiro/plasma-dynamic-island`](https://github.com/ReyyIchiro/plasma-dynamic-island) dengan
+`origin` mengarah ke repo tersebut dan `upstream` tetap ke Alnyz/dynamic-island:
 
 ```sh
-# dari dalam repo
-gh repo create <akun>/plasma-dynamic-island --private --source . --remote origin
-git push -u origin main
-# upstream tetap terpisah:
-git remote -v   # origin -> repo sendiri, upstream -> Alnyz/dynamic-island
+git remote -v
+# origin    https://github.com/ReyyIchiro/plasma-dynamic-island.git
+# upstream  https://github.com/Alnyz/dynamic-island.git
+
+# dorong perubahan lokal fork ke repo sendiri:
+git push origin main
+
+# ambil pembaruan upstream tanpa mendorong apa pun:
+git fetch upstream
 ```
 
 Jangan mendorong commit lokal ke remote `upstream` (URL push upstream juga mengarah ke
-Alnyz/dynamic-island; jangan `git push upstream`).
+Alnyz/dynamic-island; jangan `git push upstream`). Untuk menjadikan repo privat:
+`gh repo edit ReyyIchiro/plasma-dynamic-island --visibility private`.
 
 ### Jika nanti ingin rebrand total
 
@@ -312,4 +325,4 @@ branch cadangan dulu: `git branch backup-fork-lokal`).
 ## 10. Lisensi
 
 MIT, lihat `LICENSE`. Semua perubahan lokal tetap di bawah MIT; hormati lisensi dan atribusi
-upstream saat fork dipublikasikan.
+upstream saat fork ini dipublikasikan.

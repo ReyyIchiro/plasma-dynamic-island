@@ -12,6 +12,7 @@
 #include <QJsonDocument>
 #include <QMimeData>
 #include <QRegularExpression>
+#include <QSaveFile>
 #include <QStandardPaths>
 #include <QUrl>
 #include <QUuid>
@@ -28,6 +29,8 @@ ClipboardHistory::ClipboardHistory(const QString &directory, bool watchSystem, Q
 {
     QDir().mkpath(m_dir);
     QFile::setPermissions(m_dir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+    if (QFileInfo(QFileInfo(m_dir).absolutePath()).fileName() == QLatin1String("dynamic-island"))
+        QFile::setPermissions(QFileInfo(m_dir).absolutePath(), QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
     load();
     if (m_watch) {
         // KSystemClipboard uses the Wayland data-control protocol, so it sees copies made while the island isn't focused.
@@ -223,6 +226,8 @@ void ClipboardHistory::dropFiles(const QVariantMap &item)
 void ClipboardHistory::load()
 {
     QFile file(m_dir + QStringLiteral("/history.json"));
+    if (file.exists())
+        QFile::setPermissions(file.fileName(), QFileDevice::ReadOwner | QFileDevice::WriteOwner);
     if (file.open(QIODevice::ReadOnly))
         m_items = QJsonDocument::fromJson(file.readAll()).array().toVariantList();
     dropOrphans();
@@ -242,10 +247,12 @@ void ClipboardHistory::dropOrphans()
 void ClipboardHistory::save()
 {
     const QString path = m_dir + QStringLiteral("/history.json");
-    QFile file(path);
-    if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+    QSaveFile file(path);
+    if (file.open(QIODevice::WriteOnly)) {
+        file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
         file.write(QJsonDocument(QJsonArray::fromVariantList(m_items)).toJson(QJsonDocument::Compact));
+        if (file.commit())
+            QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
     }
     Q_EMIT itemsChanged();
 }

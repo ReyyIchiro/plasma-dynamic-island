@@ -1,5 +1,6 @@
 #include "appconfig.h"
 
+#include <QCoreApplication>
 #include <QFile>
 #include <QStandardPaths>
 #include <QTemporaryDir>
@@ -37,7 +38,9 @@ private Q_SLOTS:
         QCOMPARE(config.autostart(), true);
         QFile file(entry);
         QVERIFY(file.open(QIODevice::ReadOnly));
-        QVERIFY(file.readAll().contains("Exec="));
+        const QByteArray desktop = file.readAll();
+        QVERIFY(desktop.contains("Exec=\""));
+        QVERIFY(desktop.contains(QCoreApplication::applicationFilePath().toUtf8()));
         file.close();
 
         config.setAutostart(false);

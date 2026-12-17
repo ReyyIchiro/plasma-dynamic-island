@@ -1,5 +1,6 @@
 #include "todostore.h"
 
+#include <QDir>
 #include <QFile>
 #include <QSettings>
 #include <QSignalSpy>
@@ -126,6 +127,19 @@ private Q_SLOTS:
         }
         QCOMPARE(store.importLegacy(legacy), 0);
         QCOMPARE(store.items().size(), 1);
+    }
+
+    void savedFileAndNewFolderArePrivate()
+    {
+        QTemporaryDir dir;
+        const QString folder = dir.filePath(QStringLiteral("private"));
+        const QString path = QDir(folder).filePath(QStringLiteral("todo.json"));
+        TodoStore store(path);
+        store.add(QStringLiteral("secret"));
+        const auto forbidden = QFileDevice::ReadGroup | QFileDevice::WriteGroup | QFileDevice::ExeGroup
+            | QFileDevice::ReadOther | QFileDevice::WriteOther | QFileDevice::ExeOther;
+        QVERIFY(!(QFile::permissions(folder) & forbidden));
+        QVERIFY(!(QFile::permissions(path) & forbidden));
     }
 
     void brokenFileIsAnEmptyList()

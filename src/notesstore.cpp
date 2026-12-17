@@ -5,6 +5,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QRegularExpression>
+#include <QSaveFile>
 #include <QStandardPaths>
 
 NotesStore::NotesStore(QObject *parent)
@@ -16,7 +17,12 @@ NotesStore::NotesStore(const QString &directory, QObject *parent)
     : QObject(parent)
     , m_dir(directory)
 {
+    static const QFileDevice::Permissions privateDir = QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner;
     QDir().mkpath(m_dir);
+    QFile::setPermissions(m_dir, privateDir);
+    // Also keep the shared dynamic-island data directory (clipboard, todo, notifications) private.
+    if (QFileInfo(QFileInfo(m_dir).absolutePath()).fileName() == QLatin1String("dynamic-island"))
+        QFile::setPermissions(QFileInfo(m_dir).absolutePath(), privateDir);
     scan();
 }
 
@@ -50,10 +56,14 @@ void NotesStore::write(const QString &id, const QString &text)
     if (text.trimmed().isEmpty()) {
         QFile::remove(path);
     } else {
-        QFile file(path);
-        if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        QSaveFile file(path);
+        if (!file.open(QIODevice::WriteOnly))
             return;
+        file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
         file.write(text.toUtf8());
+        if (!file.commit())
+            return;
+        QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
     }
     scan();
 }
@@ -63,6 +73,8 @@ void NotesStore::scan()
     QList<QVariantMap> found;
     const QFileInfoList files = QDir(m_dir).entryInfoList({QStringLiteral("*.txt")}, QDir::Files);
     for (const QFileInfo &info : files) {
+        // Tighten notes written by an older version, which relied on the default umask.
+        QFile::setPermissions(info.filePath(), QFileDevice::ReadOwner | QFileDevice::WriteOwner);
         QFile file(info.filePath());
         if (!file.open(QIODevice::ReadOnly))
             continue;

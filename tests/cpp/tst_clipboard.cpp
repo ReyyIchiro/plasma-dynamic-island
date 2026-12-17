@@ -1,5 +1,6 @@
 #include "clipboardhistory.h"
 
+#include <QDir>
 #include <QFile>
 #include <QImage>
 #include <QMimeData>
@@ -170,6 +171,27 @@ private Q_SLOTS:
         }
         ClipboardHistory next(dir.path(), false);
         QVERIFY(!QFile::exists(file));
+    }
+
+    void testFolderAndFilesArePrivate()
+    {
+        QTemporaryDir dir;
+        const QString folder = dir.filePath(QStringLiteral("clip"));
+        ClipboardHistory h(folder, false);
+        std::unique_ptr<QMimeData> a(textMime(QStringLiteral("secret")));
+        h.handleMime(a.get());
+        QImage img(10, 10, QImage::Format_RGB32);
+        img.fill(Qt::red);
+        QMimeData mime;
+        mime.setImageData(img);
+        h.handleMime(&mime);
+        QCOMPARE(h.items().size(), 2);
+        const auto forbidden = QFileDevice::ReadGroup | QFileDevice::WriteGroup | QFileDevice::ExeGroup
+            | QFileDevice::ReadOther | QFileDevice::WriteOther | QFileDevice::ExeOther;
+        QVERIFY(!(QFile::permissions(folder) & forbidden));
+        QVERIFY(!(QFile::permissions(folder + QStringLiteral("/history.json")) & forbidden));
+        const QString image = QUrl(h.items().at(0).toMap().value(QStringLiteral("image")).toString()).toLocalFile();
+        QVERIFY(!(QFile::permissions(image) & forbidden));
     }
 
     void testClearKeepsPinnedAndHistoryReloads()

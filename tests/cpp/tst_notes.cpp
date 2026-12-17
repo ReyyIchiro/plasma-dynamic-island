@@ -49,6 +49,19 @@ private Q_SLOTS:
         QCOMPARE(store.notes().at(0).toMap().value(QStringLiteral("title")).toString(), QStringLiteral("new"));
     }
 
+    void testNotesAndFolderArePrivate()
+    {
+        QTemporaryDir dir;
+        const QString notesDir = dir.filePath(QStringLiteral("notes"));
+        NotesStore store(notesDir);
+        const QString id = store.newId();
+        store.write(id, QStringLiteral("private"));
+        const auto forbidden = QFileDevice::ReadGroup | QFileDevice::WriteGroup | QFileDevice::ExeGroup
+            | QFileDevice::ReadOther | QFileDevice::WriteOther | QFileDevice::ExeOther;
+        QVERIFY(!(QFile::permissions(notesDir) & forbidden));
+        QVERIFY(!(QFile::permissions(notesDir + QLatin1Char('/') + id + QStringLiteral(".txt")) & forbidden));
+    }
+
     void testRejectsPathsOutsideFolder()
     {
         QTemporaryDir dir;

@@ -4,7 +4,33 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QSaveFile>
 #include <QStandardPaths>
+
+namespace
+{
+// Desktop Entry Exec fields quote arguments with double quotes; these characters need a backslash
+// inside them, and a literal percent sign is doubled so it is not mistaken for a field code.
+QString quoteExec(const QString &program)
+{
+    QString quoted;
+    quoted.reserve(program.size() + 2);
+    quoted.append(QLatin1Char('"'));
+    for (const QChar c : program) {
+        if (c == QLatin1Char('\n') || c == QLatin1Char('\r'))
+            continue;
+        if (c == QLatin1Char('"') || c == QLatin1Char('\\') || c == QLatin1Char('`') || c == QLatin1Char('$'))
+            quoted.append(QLatin1Char('\\'));
+        if (c == QLatin1Char('%'))
+            quoted.append(QLatin1Char('%'));
+        quoted.append(c);
+    }
+    quoted.append(QLatin1Char('"'));
+    // KConfig decodes backslash escapes in the value before the Exec quoting rules run,
+    // so every backslash the quoting rules need must itself be written as a pair.
+    return quoted.replace(QLatin1Char('\\'), QStringLiteral("\\\\"));
+}
+}
 
 QString AppConfig::defaultPath()
 {
@@ -44,12 +70,14 @@ void AppConfig::setAutostart(bool on)
     const QString entry = autostartPath();
     if (on) {
         QDir().mkpath(QFileInfo(entry).path());
-        QFile file(entry);
+        QSaveFile file(entry);
         if (!file.open(QIODevice::WriteOnly))
             return;
         file.write("[Desktop Entry]\nType=Application\nName=Dynamic Island\nComment=Song and controls at the top of the screen\nExec=");
-        file.write(QCoreApplication::applicationFilePath().toUtf8());
+        file.write(quoteExec(QCoreApplication::applicationFilePath()).toUtf8());
         file.write("\nIcon=media-playback-start\nTerminal=false\nX-KDE-autostart-after=panel\n");
+        if (!file.commit())
+            return;
     } else {
         QFile::remove(entry);
     }

@@ -1,5 +1,6 @@
 #include "notificationlog.h"
 
+#include <QDir>
 #include <QFile>
 #include <QTemporaryDir>
 #include <QTest>
@@ -34,6 +35,19 @@ private Q_SLOTS:
         const auto perms = QFile::permissions(path);
         QVERIFY(perms.testFlag(QFileDevice::ReadOwner) && perms.testFlag(QFileDevice::WriteOwner));
         QVERIFY(!(perms & other));
+    }
+
+    void testCreatedFolderIsPrivate()
+    {
+        QTemporaryDir dir;
+        const QString folder = dir.filePath(QStringLiteral("sub"));
+        const QString path = QDir(folder).filePath(QStringLiteral("notifications.json"));
+        NotificationLog log(path);
+        log.save({});
+        const auto forbidden = QFileDevice::ReadGroup | QFileDevice::WriteGroup | QFileDevice::ExeGroup
+            | QFileDevice::ReadOther | QFileDevice::WriteOther | QFileDevice::ExeOther;
+        QVERIFY(!(QFile::permissions(folder) & forbidden));
+        QVERIFY(!(QFile::permissions(path) & forbidden));
     }
 
     void testCorruptFile()

@@ -21,7 +21,11 @@ TodoStore::TodoStore(const QString &file, QObject *parent)
     : QObject(parent)
     , m_file(file)
 {
-    QDir().mkpath(QFileInfo(m_file).absolutePath());
+    const QString dir = QFileInfo(m_file).absolutePath();
+    const bool existed = QFileInfo::exists(dir);
+    QDir().mkpath(dir);
+    if (!existed || QFileInfo(dir).fileName() == QLatin1String("dynamic-island"))
+        QFile::setPermissions(dir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
     load();
 }
 
@@ -150,10 +154,17 @@ void TodoStore::load()
 
 void TodoStore::save()
 {
-    QSaveFile file(m_file);
-    if (file.open(QIODevice::WriteOnly)) {
-        file.write(QJsonDocument(QJsonArray::fromVariantList(m_items)).toJson(QJsonDocument::Compact));
-        file.commit();
+    const QString dir = QFileInfo(m_file).absolutePath();
+    if (QDir().mkpath(dir)) {
+        if (QFileInfo(dir).fileName() == QLatin1String("dynamic-island"))
+            QFile::setPermissions(dir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+        QSaveFile file(m_file);
+        if (file.open(QIODevice::WriteOnly)) {
+            file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+            file.write(QJsonDocument(QJsonArray::fromVariantList(m_items)).toJson(QJsonDocument::Compact));
+            if (file.commit())
+                QFile::setPermissions(m_file, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+        }
     }
     Q_EMIT itemsChanged();
 }

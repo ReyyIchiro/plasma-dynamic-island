@@ -493,7 +493,7 @@ QQC.ApplicationWindow {
                     Layout.fillWidth: true
                     Repeater {
                         model: [
-                            { key: "levels", label: "Volume and brightness (hides Plasma's box)" },
+                            { key: "levels", label: "Volume, brightness and power profile (hides Plasma's box)" },
                             { key: "notifications", label: "Notifications (hides Plasma's popups)" },
                             { key: "privacy", label: "Microphone and camera in use" },
                             { key: "devices", label: "Bluetooth devices connecting" },
@@ -522,7 +522,7 @@ QQC.ApplicationWindow {
                     Item { Kirigami.FormData.isSection: true }
                     Repeater {
                         model: [
-                            { key: "levels", label: "Volume and brightness" },
+                            { key: "levels", label: "Volume, brightness and power profile" },
                             { key: "jobs", label: "Downloads and file copies" },
                             { key: "privacy", label: "Microphone and camera in use" },
                             { key: "devices", label: "Bluetooth devices connecting" },

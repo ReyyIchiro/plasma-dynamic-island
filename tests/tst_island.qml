@@ -1717,6 +1717,20 @@ Item {
             compare(findChild(island, "deviceBattery").visible, true)
         }
 
+        function test_profile_alert() {
+            const { island } = make(null)
+            island.showAlert({ kind: "profile", profile: "performance", label: "Performance",
+                               icon: "battery-profile-performance-symbolic", tint: "#ff9f0a" }, 2200)
+            tryCompare(island, "width", 300)
+            tryCompare(island, "height", 32)
+            verify(findChild(island, "profileAlert").visible)
+            compare(findChild(island, "profileAlertName").text, "Performance")
+            compare(findChild(island, "profileAlertHint").text, "Power profile")
+            island.showAlert({ kind: "profile", profile: "power-saver", label: "Power Saver",
+                               icon: "battery-profile-powersave-symbolic", tint: "#30d158" }, 2200)
+            compare(findChild(island, "profileAlertName").text, "Power Saver")
+        }
+
         function test_privacy_dots_widen_pill() {
             const { island } = make(null)
             tryCompare(island, "width", 180)

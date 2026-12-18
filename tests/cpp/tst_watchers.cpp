@@ -7,6 +7,7 @@
 #include "jobwatcher.h"
 #include "notificationwatcher.h"
 #include "plasmasettings.h"
+#include "powerprofilewatcher.h"
 #include "updateswatcher.h"
 
 #include <QDir>
@@ -74,6 +75,34 @@ private Q_SLOTS:
         const QVariantMap path = NotificationWatcher::describe(QStringLiteral("x"), QStringLiteral("/tmp/a.png"), QStringLiteral("t"), QString(), {});
         QCOMPARE(path.value(QStringLiteral("icon")).toString(), QStringLiteral("file:///tmp/a.png"));
         QVERIFY(NotificationWatcher::describe(QStringLiteral("x"), QString(), QStringLiteral(" "), QString(), {}).isEmpty());
+    }
+
+    void powerProfileOsd()
+    {
+        PowerProfileWatcher watcher;
+        QSignalSpy spy(&watcher, &PowerProfileWatcher::profileChanged);
+
+        DBusMessage *m = dbus_message_new_method_call("org.kde.plasmashell", "/org/kde/osdService", "org.kde.osdService", "powerProfileChanged");
+        const char *profile = "performance";
+        dbus_message_append_args(m, DBUS_TYPE_STRING, &profile, DBUS_TYPE_INVALID);
+        watcher.handle(m);
+        QCOMPARE(spy.count(), 1);
+        QCOMPARE(spy.takeFirst().at(0).toString(), QStringLiteral("performance"));
+        dbus_message_unref(m);
+
+        // Another OSD method, destination or path, and a missing profile, must not show an alert.
+        m = dbus_message_new_method_call("org.kde.plasmashell", "/org/kde/osdService", "org.kde.osdService", "volumeChanged");
+        dbus_message_append_args(m, DBUS_TYPE_STRING, &profile, DBUS_TYPE_INVALID);
+        watcher.handle(m);
+        dbus_message_unref(m);
+        m = dbus_message_new_method_call("org.example.Other", "/org/kde/osdService", "org.kde.osdService", "powerProfileChanged");
+        dbus_message_append_args(m, DBUS_TYPE_STRING, &profile, DBUS_TYPE_INVALID);
+        watcher.handle(m);
+        dbus_message_unref(m);
+        m = dbus_message_new_method_call("org.kde.plasmashell", "/org/kde/osdService", "org.kde.osdService", "powerProfileChanged");
+        watcher.handle(m);
+        dbus_message_unref(m);
+        QCOMPARE(spy.count(), 0);
     }
 
     // A Notify call as Telegram would send it, with the given actions list.

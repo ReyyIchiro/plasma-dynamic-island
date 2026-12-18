@@ -1,7 +1,7 @@
 import QtQuick
 import org.kde.kirigami as Kirigami
 
-// What the closed pill shows for a moment: a volume or brightness level, a notification, a device, the charger, a picked colour, or a finished job.
+// What the closed pill shows for a moment: a volume or brightness level, a power profile, a notification, a device, the charger, a picked colour, or a finished job.
 Item {
     id: view
 
@@ -251,6 +251,38 @@ Item {
         Text {
             anchors.verticalCenter: parent.verticalCenter
             text: !view.a.plugged ? "On battery" : view.a.value >= 100 ? "Plugged in, full" : "Charging"
+            color: palette.placeholderText
+            font.pixelSize: 12
+        }
+    }
+
+    Row {
+        objectName: "profileAlert"
+        visible: view.a.kind === "profile"
+        anchors.centerIn: parent
+        spacing: 8
+        Kirigami.Icon {
+            anchors.verticalCenter: parent.verticalCenter
+            width: 16
+            height: 16
+            source: view.a.icon || "speedometer-symbolic"
+            color: view.a.tint || palette.windowText
+            isMask: true
+        }
+        Text {
+            objectName: "profileAlertName"
+            width: Math.min(implicitWidth, 140)
+            anchors.verticalCenter: parent.verticalCenter
+            text: view.a.label || ""
+            color: palette.windowText
+            font.pixelSize: 13
+            font.weight: Font.DemiBold
+            elide: Text.ElideRight
+        }
+        Text {
+            objectName: "profileAlertHint"
+            anchors.verticalCenter: parent.verticalCenter
+            text: "Power profile"
             color: palette.placeholderText
             font.pixelSize: 12
         }

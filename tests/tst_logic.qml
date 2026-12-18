@@ -140,6 +140,14 @@ TestCase {
         compare(L.alertSize("notification", 32, 12, { buttons: [] }), { w: 400, h: 64, r: 22 })
         compare(L.alertSize("job", 32, 12), { w: 400, h: 64, r: 22 })
         compare(L.alertSize("device", 32, 12), { w: 330, h: 72, r: 24 })
+        compare(L.alertSize("profile", 32, 12), { w: 300, h: 32, r: 12 })
+    }
+
+    function test_power_profile() {
+        compare(L.powerProfile("power-saver"), { label: "Power Saver", icon: "battery-profile-powersave-symbolic", tint: "#30d158" })
+        compare(L.powerProfile("balanced"), { label: "Balanced", icon: "speedometer-symbolic", tint: "#5aa9ff" })
+        compare(L.powerProfile("performance"), { label: "Performance", icon: "battery-profile-performance-symbolic", tint: "#ff9f0a" })
+        compare(L.powerProfile("future-mode"), { label: "Future-mode", icon: "speedometer-symbolic", tint: "#5aa9ff" })
     }
 
     function test_glance_event_carries_link() {
@@ -542,6 +550,8 @@ TestCase {
         verify(L.fullScreenAllowed({ kind: "brightness" }, f))
         verify(L.fullScreenAllowed({ kind: "capslock" }, f))
         verify(L.fullScreenAllowed({ kind: "numlock" }, f))
+        verify(L.fullScreenAllowed({ kind: "profile" }, f))
+        verify(!L.fullScreenAllowed({ kind: "profile" }, Object.assign({}, f, { levels: false })))
         verify(!L.fullScreenAllowed({ kind: "privacy" }, f))
         verify(!L.fullScreenAllowed({ kind: "power" }, f))
         verify(L.fullScreenAllowed({ kind: "color" }, f))

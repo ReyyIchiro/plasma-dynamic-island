@@ -998,7 +998,27 @@ function alertSize(kind, barHeight, radius, a) {
         return { w: 330, h: 72, r: 24 }
     if (["privacy", "internet", "disk", "event", "quake", "vpn", "memory", "heat"].includes(kind))
         return { w: 330, h: barHeight, r: radius }
+    // Plasma's power-profile OSD: one compact line, like volume and brightness.
+    if (kind === "profile")
+        return { w: 300, h: barHeight, r: radius }
     return { w: 300, h: barHeight, r: radius }
+}
+
+// What the compact alert shows for a PPD profile id. Unknown ids stay readable instead of
+// disappearing, so a future profile still gets a useful label.
+function powerProfile(profile) {
+    switch (profile) {
+    case "power-saver":
+        return { label: "Power Saver", icon: "battery-profile-powersave-symbolic", tint: "#30d158" }
+    case "performance":
+        return { label: "Performance", icon: "battery-profile-performance-symbolic", tint: "#ff9f0a" }
+    case "balanced":
+        return { label: "Balanced", icon: "speedometer-symbolic", tint: "#5aa9ff" }
+    default:
+        const name = String(profile || "")
+        return { label: name ? name.charAt(0).toUpperCase() + name.slice(1) : "Balanced",
+                 icon: "speedometer-symbolic", tint: "#5aa9ff" }
+    }
 }
 
 // Whether an alert may come in front of a full-screen app.
@@ -1008,7 +1028,8 @@ function fullScreenAllowed(a, f) {
     case "volume":
     case "brightness":
     case "capslock":
-    case "numlock": return !!f.levels
+    case "numlock":
+    case "profile": return !!f.levels
     case "job": return !!f.jobs
     case "privacy": return !!f.privacy
     case "device": return !!f.devices

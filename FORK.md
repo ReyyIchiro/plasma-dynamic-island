@@ -89,9 +89,26 @@ Semua perubahan lokal ditulis dalam commit terpisah di atas upstream. Ringkasnya
      eksternal di atas laptop, bukan layar utama KDE. Window QML dan permukaan LayerShellQt
      sekarang dipasang eksplisit ke `QGuiApplication::primaryScreen()` (di laptop ini `eDP-1`),
      sehingga island muncul di layar utama dan tetap mengikuti layar tersebut.
-6. **Test**: `tests/cpp/tst_instanceguard.cpp` baru; test PlasmaSettings (pilihan pengguna,
-   pemulihan setelah "crash", OSD yang sudah off), test permission folder/file, dan test
-   quoting autostart.
+6. **Alert power profile Plasma di notch** (`src/powerprofilewatcher.{h,cpp}`, `qml/Main.qml`,
+   `qml/AlertView.qml`, `qml/logic.js`)
+   - Plasma menampilkan OSD saat profil daya diganti lewat shortcut `Meta+B` atau applet
+     baterai. Karena island menggantikan OSD Plasma (`Show → Volume, brightness and power
+     profile`), OSD itu ikut tersembunyi.
+   - `PowerProfileWatcher` memantau read-only panggilan D-Bus
+     `org.kde.osdService.powerProfileChanged` ke `org.kde.plasmashell` lewat koneksi monitor
+     libdbus terpisah (tidak pernah mengirim pesan atau mengubah profil). Permintaan OSD dari
+     shortcut/applet diteruskan ke QML sebagai alert `profile` kompak 300×`barHeight` dengan
+     ikon dan warna mengikuti tema island: Power Saver (hijau), Balanced (biru), Performance
+     (oranye).
+   - Alert mengikuti pengaturan `Show → Volume, brightness and power profile` dan
+     `Over full-screen apps → Volume, brightness and power profile`. Jika OSD Plasma
+     dikembalikan (`Show` dimatikan), alert island tidak ditampilkan agar tidak dobel; OSD
+     Plasma yang muncul. Perubahan profil dari skrip (`powerprofilesctl set ...`) memang tidak
+     meminta OSD, jadi tidak ditampilkan oleh island. Jika koneksi monitor gagal atau Plasma
+     mengubah panggilan OSD-nya, watcher hanya berhenti diam-diam tanpa mengganggu island.
+7. **Test**: `tests/cpp/tst_instanceguard.cpp` baru; test PlasmaSettings (pilihan pengguna,
+   pemulihan setelah "crash", OSD yang sudah off), test permission folder/file, test quoting
+   autostart, test `PowerProfileWatcher`, dan test QML untuk ukuran/isi alert `profile`.
 
 ## 3. Build, test, dan install lokal
 

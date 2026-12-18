@@ -105,6 +105,18 @@ Window {
         }
     }
 
+    // Plasma's power-profile OSD (Meta+B and the battery applet) is hidden while the island owns
+    // the OSD box. Mirror the request here instead, in the same compact style as volume.
+    PowerProfileWatcher {
+        id: powerProfileWatcher
+        onProfileChanged: profile => {
+            if (!prefs.show.levels || island.open)
+                return
+            const p = L.powerProfile(profile)
+            root.alert({ kind: "profile", profile: profile, label: p.label, icon: p.icon, tint: p.tint }, 2200)
+        }
+    }
+
     JobWatcher {
         enabled: prefs.show.jobs
         onUpdated: (key, props) => jobsModel.update(key, props)
@@ -142,7 +154,7 @@ Window {
     function alert(a, ms) {
         // The prayer alert keeps the pill while it shows: others wait, and level boxes would be stale by then.
         if (island.alert && island.alert.kind === "prayer" && a.kind !== "prayer") {
-            if (["volume", "brightness", "capslock", "numlock"].includes(a.kind))
+            if (["volume", "brightness", "capslock", "numlock", "profile"].includes(a.kind))
                 return false
             queuedAlerts = queuedAlerts.concat([{ alert: a, ms: ms }])
             return true

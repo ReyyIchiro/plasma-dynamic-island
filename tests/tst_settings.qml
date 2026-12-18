@@ -111,7 +111,7 @@ TestCase {
     function test_search_matches_words_in_any_order_and_page_names() {
         const { win } = make()
         win.query = "brightness volume"
-        verify(win.results.some(r => r.pageTitle === "Alerts" && r.label.indexOf("Volume and brightness") === 0))
+        verify(win.results.some(r => r.pageTitle === "Alerts" && r.label.indexOf("Volume, brightness") === 0))
         // A page's name counts as part of each of its settings.
         win.query = "weather fahrenheit"
         verify(win.results.length > 0)

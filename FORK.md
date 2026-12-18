@@ -11,6 +11,11 @@ shortcut, D-Bus, serta pengaturan Plasma yang sudah ada tetap cocok.
   `upstream` → `https://github.com/Alnyz/dynamic-island.git`.
 - Branch kerja: `main` (di atas commit upstream `9f8ac77`, ditambah commit lokal fork ini;
   `main` melacak `origin/main`).
+- **Panduan AI wajib**: [`AGENTS.md`](AGENTS.md) (kontrak dan aturan keras),
+  [`docs/INDEX.md`](docs/INDEX.md) (peta dokumen), [`docs/AI_WORKFLOW.md`](docs/AI_WORKFLOW.md)
+  (prosedur riset-first, playbook, verifikasi), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+  (arsitektur runtime), dan [`docs/CHANGELOG.md`](docs/CHANGELOG.md) (wajib diisi setiap
+  update). Dokumen ini fokus pada operasional dan sejarah fork.
 
 ## 1. Apa yang dilakukan upstream
 
@@ -204,7 +209,10 @@ grep -A5 '^\[dynamic-island\]' ~/.config/kglobalshortcutsrc
   - Baris GPU upstream hanya membaca `amdgpu`, jadi grafik GPU tidak muncul di tab System;
     ini batasan upstream, bukan kerusakan instalasi.
   - `coretemp` tersedia → suhu CPU dan peringatan panas bekerja.
-  - Baterai `BAT1`, backlight `intel_backlight`, LED Caps/Num Lock tersedia.
+  - Baterai `BAT1`, backlight `intel_backlight`, LED Caps/Num Lock tersedia. Catatan batasan
+    upstream: `src/systemstatus.cpp` membaca path baterai tetap `/sys/class/power_supply/BAT0/`,
+    jadi pembacaan baterai belum menemukan `BAT1` di laptop ini sampai path tersebut ditangani
+    (belum diubah di fork).
   - Tidak ada `wlan0` (koneksi lewat `eth0`); alert internet khusus Wi-Fi tidak relevan.
   - `checkupdates` (`pacman-contrib`) tersedia; fitur hitungan update default-nya mati
     (Settings → Idle → Updates).

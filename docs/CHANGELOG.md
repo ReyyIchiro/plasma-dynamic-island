@@ -1,0 +1,131 @@
+# Changelog Fork `plasma-dynamic-island`
+
+Log perubahan fork pribadi `ReyyIchiro/plasma-dynamic-island` (di atas upstream
+`Alnyz/dynamic-island`). Aturan lengkap dan format wajib ada di
+[`AGENTS.md`](../AGENTS.md) dan [`docs/AI_WORKFLOW.md`](AI_WORKFLOW.md).
+
+## Aturan entri
+
+- **Setiap commit wajib menambah entri** di bagian atas (terbaru dulu).
+- Gunakan format:
+
+  ```md
+  ## YYYY-MM-DD — <type>: <ringkasan>
+
+  - **Perubahan:** ...
+  - **Alasan/dampak:** ...
+  - **Dokumen diperbarui:** ...
+  - **Verifikasi:** <perintah + hasil ringkas>
+  ```
+
+- `<type>`: `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `build`, `chore`.
+- Sertakan hash commit bila sudah ada; jangan mengklaim verifikasi yang tidak dijalankan.
+- Jangan menulis data pribadi (URL iCal, clipboard, catatan, isi notifikasi) ke changelog.
+
+---
+
+## 2026-12-18 — docs: add AI contributor and architecture guide
+
+- **Perubahan:** menambahkan panduan kontributor AI (`AGENTS.md`), peta dokumentasi
+  (`docs/INDEX.md`), arsitektur lengkap (`docs/ARCHITECTURE.md`), alur kerja/playbook AI
+  (`docs/AI_WORKFLOW.md`), changelog ini, serta pointer untuk AI tool lain (`CLAUDE.md`,
+  `GEMINI.md`, `.github/copilot-instructions.md`) dan tautan dari `FORK.md`.
+- **Alasan/dampak:** setiap agent berikutnya wajib membaca aturan/arsitektur sebelum mengubah
+  kode, melakukan riset lebih dulu, mematuhi batas keamanan/performa/integrasi, dan
+  mendokumentasikan setiap update. Tidak ada perubahan kode runtime.
+- **Dokumen diperbarui:** `AGENTS.md`, `docs/INDEX.md`, `docs/ARCHITECTURE.md`,
+  `docs/AI_WORKFLOW.md`, `docs/CHANGELOG.md`, `FORK.md`, pointer AI.
+- **Verifikasi:** dokumentasi dicocokkan dengan source/test (jumlah test QML 22 file, CTest
+  15 test, path/permission, ukuran/durasi alert, watcher/timer); `git diff --check` (lihat
+  laporan commit).
+
+---
+
+## 2026-12-18 — feat: mirror Plasma power profile changes in the island (`02e51c2`)
+
+- **Perubahan:** `PowerProfileWatcher` (libdbus monitor read-only) memantau
+  `org.kde.osdService.powerProfileChanged` ke `org.kde.plasmashell`; alert `profile` kompak
+  300×`barHeight` (2200 ms) dengan mapping `power-saver`/`balanced`/`performance` di
+  `qml/logic.js`; gating `prefs.show.levels`, `fullScreen.levels`, `!island.open`; alert
+  `profile` masuk daftar level-style yang dibuang saat alert adzan aktif.
+- **Alasan/dampak:** OSD power profile Plasma ikut tersembunyi saat island menggantikan OSD;
+  permintaan dari shortcut `Meta+B`/applet baterai kini tercermin di island. Perubahan dari
+  `powerprofilesctl set ...` tetap tidak dimirror karena tidak meminta OSD.
+- **Dokumen diperbarui:** `FORK.md`, `README.md` (bila menyebut fitur), dokumentasi kode/test.
+- **Verifikasi:** CTest penuh **15/15 lulus** via `systemd-run --user ... ctest --test-dir build
+  --output-on-failure`; install ulang dan restart unit autostart; journal bersih; uji live
+  watcher menerima `power-saver`, profil dikembalikan ke `performance`; `[OSD] Enabled=false`
+  dan `plasma-state.json` mode `600`.
+
+---
+
+## 2026-12-18 — docs: record the systemd autostart unit and stop commands (`ec26ec2`)
+
+- **Perubahan:** mencatat nama unit generated `app-dynamic\x2disland@autostart.service`, cara
+  stop/start yang aman (termasuk quoting backslash), dan verifikasi autostart di `FORK.md`.
+- **Alasan/dampak:** mencegah salah ketik unit atau `kill -9` yang melewati restore Plasma.
+- **Dokumen diperbarui:** `FORK.md`.
+- **Verifikasi:** docs-only; unit/status dicek di sesi pengguna.
+
+---
+
+## 2026-12-17 — docs: record the GitHub fork and primary display fix (`db48851`)
+
+- **Perubahan:** menambahkan dokumentasi repo GitHub fork, remote `origin`/`upstream`, aturan
+  push hanya ke fork sendiri, dan perubahan pemasangan layar utama di `FORK.md`.
+- **Alasan/dampak:** menjaga fork tetap sinkron dengan upstream tanpa mendorong ke
+  `Alnyz/dynamic-island`.
+- **Dokumen diperbarui:** `FORK.md`.
+- **Verifikasi:** docs-only; remote dan riwayat git dicek.
+
+---
+
+## 2026-12-17 — fix: show the island on the primary display (`f582ad1`)
+
+- **Perubahan:** `src/main.cpp` memasang `window->setScreen(primary)` dan
+  `layer->setScreen(primary)` untuk `QGuiApplication::primaryScreen()` (di laptop ini `eDP-1`).
+- **Alasan/dampak:** Qt memilih layar berdasarkan koordinat (0,0) yang pada multi-monitor bisa
+  monitor eksternal di atas laptop, bukan layar utama KDE; island kini selalu tampil di layar
+  utama dan watcher fullscreen mengikuti layar tersebut.
+- **Dokumen diperbarui:** `FORK.md`.
+- **Verifikasi:** build ulang, install, restart autostart, cek window/permukaan LayerShell di
+  layar primer (tanpa input asli).
+
+---
+
+## 2026-12-17 — docs: document the local fork, recovery and upstream sync (`dc44ecc`)
+
+- **Perubahan:** menambahkan `FORK.md` yang merangkum perubahan fork, build/install/autostart,
+  keamanan/privasi, pemulihan Plasma, sinkronisasi upstream, uninstall, dan troubleshooting.
+- **Alasan/dampak:** memberikan acuan operasional tunggal untuk fork.
+- **Dokumen diperbarui:** `FORK.md`.
+- **Verifikasi:** docs-only.
+
+---
+
+## 2026-12-17 — fix: keep private data private and quote autostart exec (`644e9d7`)
+
+- **Perubahan:** `NotesStore`, `TodoStore`, `NotificationLog`, dan `ClipboardHistory` memakai
+  folder `0700`/file `0600` + tulis atomik `QSaveFile` serta merapikan permission file lama;
+  `AppConfig` membuat `dynamic-island.conf` dengan mode `0600`, menulis autostart atomik, dan
+  meng-quote path `Exec=` sesuai aturan Desktop Entry/KConfig.
+- **Alasan/dampak:** data pribadi (catatan, clipboard, To-Do, riwayat notifikasi, URL iCal)
+  tidak terbaca pengguna lain; autostart aman untuk path dengan karakter khusus.
+- **Dokumen diperbarui:** `FORK.md`.
+- **Verifikasi:** test permission/quoting (`tst_notes`, `tst_todo`, `tst_history`,
+  `tst_clipboard`, `tst_appconfig`).
+
+---
+
+## 2026-12-17 — fix: keep one instance and restore plasma settings safely (`97089e5`)
+
+- **Perubahan:** `InstanceGuard` (lock single instance di runtime dir) mencegah dua island;
+  `PlasmaSettings` snapshot OSD/popup Plasma ke `plasma-state.json` (privat, atomik) sebelum
+  mengubah dan memulihkannya saat exit/sinyal/crash berikutnya, dengan `--restore-plasma`;
+  pengguna yang sudah mematikan OSD/popup tidak diambil alih; handler sinyal mengubah
+  SIGTERM/SIGINT/SIGHUP/SIGQUIT menjadi quit normal.
+- **Alasan/dampak:** mencegah dua instance berebut config/KWin dan memastikan setting Plasma
+  pengguna tidak hilang saat island berhenti/berpindah.
+- **Dokumen diperbarui:** `FORK.md`.
+- **Verifikasi:** `tst_instanceguard`, `tst_watchers` (PlasmaSettings), test penuh 15/15, uji
+  siklus stop/start dan crash recovery.

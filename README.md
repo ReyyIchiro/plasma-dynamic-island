@@ -58,7 +58,9 @@ Only the repository name differs (`plasma-dynamic-island`); the installed app is
   Wi-Fi list supports scanning, joining networks (with an inline password prompt for new or
   re-entered credentials), disconnecting, and switching the radio off or on. The Bluetooth list
   shows connected, paired, and discovered devices with connect, disconnect, and pair actions.
-  Live updates, scanning, and discovery run only while the relevant popup is open.
+  Live updates, scanning, and discovery run only while the relevant popup is open. The island
+  stays open while the pointer is over an open popup and closes once the pointer leaves both
+  the island and the popup.
 - **Tests and contributor docs:** 16 CTest targets (one offscreen QML suite covering 24 QML test
   files, plus 15 C++ tests) and maintainer/AI guides in [`AGENTS.md`](AGENTS.md) and
   [`docs/`](docs/INDEX.md).
@@ -234,7 +236,8 @@ Choose which are visible in **Settings → Quick buttons**. They use `wpctl`, `n
 device list inside the island; right-click either button to turn its radio on or off. The popups
 also include scan/refresh and radio controls. Wi-Fi networks can be joined with an inline password
 prompt, disconnected or ignored by connecting elsewhere; Bluetooth entries show connected, paired
-or available state and offer Pair, Connect or Disconnect as appropriate.
+or available state and offer Pair, Connect or Disconnect as appropriate. The island stays open
+while the pointer is over an open popup and closes after the pointer leaves both.
 
 ### Appearance
 

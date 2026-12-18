@@ -99,7 +99,8 @@ Item {
     readonly property bool wantsKeyboard: open && panelLoader.item !== null && (panelLoader.item.wantsKeyboard || openedByKeyboard)
     property bool systemControls: true
     property bool open: false
-    readonly property bool hovered: hover.hovered
+    // The quick popups are in the window overlay, not Island's item tree, so include their hover.
+    readonly property bool hovered: hover.hovered || (panelLoader.item !== null && panelLoader.item.quickPopupHovered)
     // Not named `state`: Item already has a `state` property.
     readonly property bool timerActive: timer !== null && (timer.running || timer.paused)
     readonly property var activities: L.activities(island.playing, timerActive, jobs.count > 0)

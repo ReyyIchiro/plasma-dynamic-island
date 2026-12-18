@@ -1435,6 +1435,115 @@ Item {
             tryCompare(popup, "opened", false)
         }
 
+        function test_wifi_popup_hover_keeps_panel_open() {
+            const wifi = createTemporaryObject(fakeWifiComp, stage)
+            wifi.networks = [1, 2, 3, 4, 5, 6].map(i => ({
+                ssid: "Network " + i, path: "/ap/" + i, devicePath: "/dev/1", strength: 60,
+                security: "WPA2", secured: true, needsPassword: true, enterprise: false,
+                saved: false, savedPath: "", connected: false
+            }))
+            const { island } = make(null)
+            island.systemControls = true
+            island.wifiNetworks = wifi
+            mouseMove(island, 10, 10)
+            mouseClick(island, 10, 10)
+            tryCompare(island, "mode", "open")
+            tryCompare(island, "width", island.size.w)
+            tryCompare(island, "height", island.size.h)
+            const button = findChild(island, "qb-wifi")
+            verify(button !== null)
+            mouseClick(button, 15, 15)
+            const popup = findChild(island, "wifiPopup")
+            tryCompare(popup, "opened", true)
+            tryCompare(island, "height", island.size.h)
+            const content = popup.contentItem
+            verify(content !== null)
+            // The popup is rendered in the window overlay, outside Island's item tree. Moving
+            // from the button into it must still count as hovering the island, or closeTimer
+            // fires after 600 ms and closes the panel under the pointer.
+            mouseMove(content, 20, 20)
+            wait(100)
+            const action = findChild(content, "wifiAction0")
+            verify(action !== null)
+            mouseMove(action, 5, 5)
+            wait(800)
+            compare(island.open, true)
+            compare(popup.opened, true)
+            compare(island.hovered, true)
+            compare(popup.popupHovered, true)
+            // Leaving both lets the panel close again.
+            mouseMove(stage, 1090, 510)
+            tryCompare(island, "open", false, 1500)
+        }
+
+        function test_bluetooth_popup_hover_keeps_panel_open() {
+            const bt = createTemporaryObject(fakeBtComp, stage)
+            bt.allDevices = [
+                { path: "/dev/bt/1", name: "Headset", address: "AA:BB:CC:DD:EE:01", icon: "audio-headset",
+                  connected: false, paired: true, bonded: true, trusted: true, battery: -1, rssi: -50, hasRssi: true },
+                { path: "/dev/bt/2", name: "Speaker", address: "AA:BB:CC:DD:EE:02", icon: "audio-speakers",
+                  connected: false, paired: false, bonded: false, trusted: false, battery: -1, rssi: -60, hasRssi: true }
+            ]
+            const { island } = make(null)
+            island.systemControls = true
+            island.bluetoothWatcher = bt
+            mouseMove(island, 10, 10)
+            mouseClick(island, 10, 10)
+            tryCompare(island, "mode", "open")
+            tryCompare(island, "width", island.size.w)
+            tryCompare(island, "height", island.size.h)
+            const button = findChild(island, "qb-bluetooth")
+            verify(button !== null)
+            mouseClick(button, 15, 15)
+            const popup = findChild(island, "btPopup")
+            tryCompare(popup, "opened", true)
+            tryCompare(island, "height", island.size.h)
+            const content = popup.contentItem
+            verify(content !== null)
+            mouseMove(content, 20, 20)
+            wait(100)
+            const action = findChild(content, "btAction0")
+            verify(action !== null)
+            mouseMove(action, 5, 5)
+            wait(800)
+            compare(island.open, true)
+            compare(popup.opened, true)
+            compare(island.hovered, true)
+            compare(popup.popupHovered, true)
+            mouseMove(stage, 1090, 510)
+            tryCompare(island, "open", false, 1500)
+        }
+
+        function test_quick_popup_hover_resets_when_popup_closes() {
+            const bt = createTemporaryObject(fakeBtComp, stage)
+            bt.allDevices = [
+                { path: "/dev/bt/1", name: "Headset", address: "AA:BB:CC:DD:EE:01", icon: "audio-headset",
+                  connected: false, paired: true, bonded: true, trusted: true, battery: -1, rssi: -50, hasRssi: true }
+            ]
+            const { island } = make(null)
+            island.systemControls = true
+            island.bluetoothWatcher = bt
+            mouseMove(island, 10, 10)
+            mouseClick(island, 10, 10)
+            tryCompare(island, "mode", "open")
+            tryCompare(island, "width", island.size.w)
+            tryCompare(island, "height", island.size.h)
+            const button = findChild(island, "qb-bluetooth")
+            mouseClick(button, 15, 15)
+            const popup = findChild(island, "btPopup")
+            tryCompare(popup, "opened", true)
+            tryCompare(island, "height", island.size.h)
+            const content = popup.contentItem
+            mouseMove(content, 20, 20)
+            wait(100)
+            // Closing the popup under the pointer clears its hover state, so leaving still closes the island.
+            popup.close()
+            tryCompare(popup, "opened", false)
+            tryCompare(popup, "popupHovered", false)
+            mouseMove(stage, 1090, 510)
+            tryCompare(island, "open", false, 1500)
+        }
+
         function test_home_tab_fits_its_content() {
             for (const props of [null, {}]) {
                 const { island } = make(props)

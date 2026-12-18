@@ -18,6 +18,9 @@ QQC.Popup {
     readonly property bool typing: passwordField.activeFocus
     readonly property bool powered: backend !== null && backend.enabled
     readonly property var networks: backend !== null && backend.networks ? backend.networks : []
+    // QQC.Popup lives in the window overlay, outside Island's item tree, so Island needs its own
+    // hover state to keep the panel open while the pointer is over the popup.
+    readonly property bool popupHovered: popupHover.hovered
 
     // The radio itself lives in SystemStatus so the quick button and idle internet check follow it.
     signal powerRequested(bool on)
@@ -99,7 +102,12 @@ QQC.Popup {
     }
 
     contentItem: Column {
+        id: contentItem
         spacing: 8
+        HoverHandler {
+            id: popupHover
+            margin: popup.padding
+        }
 
         Item {
             width: parent.width

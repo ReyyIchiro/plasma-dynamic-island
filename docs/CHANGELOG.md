@@ -24,6 +24,32 @@ Log perubahan fork pribadi `ReyyIchiro/plasma-dynamic-island` (di atas upstream
 
 ---
 
+## 2026-12-18 — fix: keep panel open while hovering Wi-Fi and Bluetooth popups
+
+- **Perubahan:** `QQC.Popup` Wi-Fi/Bluetooth dirender di window overlay di luar pohon item
+  `Island`, sehingga `HoverHandler` akar `Island` kehilangan hover saat kursor masuk popup dan
+  `closeTimer` 600 ms menutup panel. `WifiPopup`/`BluetoothDevices` sekarang mengekspos
+  `popupHovered` dari `HoverHandler` pada `contentItem` dengan `margin: popup.padding` supaya
+  seluruh area popup terhitung; nilainya diteruskan lewat `QuickButtons.popupHovered` →
+  `HomePanel.quickPopupHovered` → `Island.hovered = hover.hovered || quickPopupHovered`. Hover
+  popup ikut bersih saat popup ditutup/dihancurkan sehingga panel tetap bisa menutup normal.
+- **Alasan/dampak:** popup daftar Wi-Fi/Bluetooth tetap terbuka saat pengguna menggerakkan kursor
+  ke atau berinteraksi di dalam popup; panel baru menutup setelah kursor meninggalkan area
+  island/popup atau lewat Escape/klik di luar/tutup normal. Input region, keyboard, dan ukuran
+  kanvas tidak berubah. Tiga test regresi ditambahkan di `tests/tst_island.qml` (hover popup
+  Wi-Fi/Bluetooth melewati batas `closeTimer`, dan hover popup dibersihkan saat popup ditutup).
+- **Dokumen diperbarui:** `docs/ARCHITECTURE.md`, `FORK.md`, `README.md`, `docs/CHANGELOG.md`.
+- **Verifikasi:** QML offscreen `tst_island` 144/144, `tst_quickbuttons` 6/6, `tst_wifipopup` 9/9,
+  `tst_btdevices` 10/10. Tanpa patch, dua test hover popup gagal karena `island.open` menjadi
+  `false` setelah 600 ms dan test reset gagal karena hook hover belum ada. CTest penuh lewat
+  `systemd-run --user ... ctest --test-dir build --output-on-failure` **16/16 passed** (qml 88.56
+  dtk, total 91.13 dtk). Build ulang sukses; install/restart normal (stop unit autostart,
+  `cmake --install build`, start lagi): service `active/running`, journal tanpa warning, D-Bus
+  `io.github.alnyz.DynamicIsland` dimiliki proses baru (MainPID 250159), `plasmarc [OSD]
+  Enabled=false`, `plasma-state.json` mode `600`.
+
+---
+
 ## 2026-12-18 — feat: add Wi-Fi and Bluetooth device lists to quick buttons
 
 - **Perubahan:** klik kiri tombol cepat Wi-Fi/Bluetooth sekarang membuka popup daftar perangkat

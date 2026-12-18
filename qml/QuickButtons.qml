@@ -28,6 +28,7 @@ Row {
     // The Wi-Fi password field asks for keys while it is shown, and keeps the island open while focused.
     readonly property bool wantsKeyboard: (wifiPopup && wifiPopup.wantsKeyboard) || (btPopup && btPopup.wantsKeyboard) || false
     readonly property bool typing: (wifiPopup && wifiPopup.typing) || (btPopup && btPopup.typing) || false
+    readonly property bool popupHovered: (wifiPopup && wifiPopup.popupHovered) || (btPopup && btPopup.popupHovered) || false
     // Bottom of whichever quick popup is open, relative to this row, so the panel can make room for it.
     readonly property real popupBottom: Math.max(wifiPopup.opened ? wifiPopup.y + wifiPopup.height : 0,
                                                  btPopup.opened ? btPopup.y + btPopup.height : 0)

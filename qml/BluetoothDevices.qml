@@ -12,6 +12,9 @@ QQC.Popup {
 
     readonly property bool wantsKeyboard: false
     readonly property bool typing: false
+    // QQC.Popup lives in the window overlay, outside Island's item tree, so Island needs its own
+    // hover state to keep the panel open while the pointer is over the popup.
+    readonly property bool popupHovered: popupHover.hovered
 
     // The adapter's radio lives in SystemStatus so the quick button follows it.
     signal powerRequested(bool on)
@@ -44,7 +47,12 @@ QQC.Popup {
     }
 
     contentItem: Column {
+        id: contentItem
         spacing: 8
+        HoverHandler {
+            id: popupHover
+            margin: popup.padding
+        }
 
         Item {
             width: parent.width

@@ -148,6 +148,7 @@ Item {
     readonly property var tabKeys: tabList.filter(t => !t.divider && t.key !== "more").map(t => t.key)
     readonly property bool wantsKeyboard: tab === "clipboard" || tab === "notes" || tab === "todo"
                                           || (quickSlot.item !== null && quickSlot.item.wantsKeyboard)
+    readonly property bool quickPopupHovered: quickSlot.item !== null && quickSlot.item.popupHovered
     // Home is shorter than the other tabs; the island shrinks to it. 0 means use the full height.
     // An open quick popup needs room for its list, so the panel grows to fit it.
     readonly property real quickPopupNeed: {

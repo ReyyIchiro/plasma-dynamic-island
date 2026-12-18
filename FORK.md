@@ -130,7 +130,9 @@ Semua perubahan lokal ditulis dalam commit terpisah di atas upstream. Ringkasnya
    - Popup mengikuti tinggi daftar (maks 220 px) dan error (maks 4 baris) agar tetap di dalam
      kanvas `900×460`; panel ikut tumbuh di tab mana pun, input region tetap mengikuti island,
      dan keyboard Island aktif saat field password Wi-Fi tampil. Password dibuang saat popup
-     ditutup.
+     ditutup. Karena popup dirender di window overlay di luar item tree `Island`, hover popup
+     diekspor lewat `popupHovered` dan digabung ke `Island.hovered`; panel tetap terbuka selama
+     kursor berada di popup dan baru menutup setelah kursor meninggalkan area island/popup.
 8. **Test**: `tests/cpp/tst_instanceguard.cpp` dan `tests/cpp/tst_wifinetworks.cpp` baru; test
    PlasmaSettings (pilihan pengguna, pemulihan setelah "crash", OSD yang sudah off), test
    permission folder/file, test quoting autostart, test `PowerProfileWatcher`, test

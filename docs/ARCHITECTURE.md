@@ -263,7 +263,11 @@ saat ini. Tujuannya agar AI agent memahami alur sebelum mengubah apa pun. Aturan
   NetworkManager, scan, dan refresh saat aktif; `BluetoothWatcher` hanya menjalankan discovery
   saat aktif (dihentikan saat popup tutup, timer discovery 15 detik). Wi-Fi password prompt
   meminta keyboard Island; teks password dibuang saat submit/batal/popup ditutup dan tidak pernah
-  ditulis ke config/log.
+  ditulis ke config/log. Karena `QQC.Popup` hidup di window overlay di luar pohon item `Island`,
+  tiap popup mengekspos `popupHovered` dari `HoverHandler` pada `contentItem` (`margin:
+  popup.padding`) yang diteruskan `QuickButtons.popupHovered` → `HomePanel.quickPopupHovered` →
+  `Island.hovered`; ini menjaga `closeTimer` tidak menutup panel saat kursor berada di dalam
+  popup dan otomatis bersih saat popup ditutup.
 - **Wi-Fi (`WifiNetworks`):** baca `WirelessEnabled`, `Devices`, `AccessPoints` (maks 96 path),
   `ListConnections`/`GetSettings` untuk profil tersimpan (cache sampai ada sinyal Settings),
   dedup per SSID (connected dulu, lalu sinyal terkuat). `RequestScan` dibatasi/di-coalesce timer
@@ -621,7 +625,8 @@ MAC tervalidasi; connect/disconnect memakai D-Bus BlueZ.
   - `tests/tst_logic.qml` — fungsi murni `logic.js`: mapping, ukuran alert, gating fullscreen,
     parsing, tema, kontras, kontrak data, dll.
   - `tests/tst_island.qml` — perilaku visual/state Island dengan fake player/timer, termasuk
-    ukuran & isi alert (mis. `test_profile_alert`) menggunakan `objectName`.
+    ukuran & isi alert (mis. `test_profile_alert`) menggunakan `objectName`, hover popup quick
+    Wi-Fi/Bluetooth yang menjaga panel tetap terbuka, dan pembersihan hover saat popup ditutup.
   - `tests/tst_settings.qml` — SettingsWindow/search, label; test lain per fitur (`tst_timer`,
     `tst_prefs`, `tst_components`, `tst_jobs`, `tst_weather`, `tst_lyrics`, `tst_playersource`,
     `tst_notificationstab`, `tst_wifipopup`, `tst_btdevices`, `tst_quickbuttons`, dll) — total 24

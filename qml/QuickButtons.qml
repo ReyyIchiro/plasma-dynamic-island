@@ -136,6 +136,9 @@ Row {
             backend: quick.wifi
             y: parent.height + 8
             x: parent.width - width
+            // Popups live in the window overlay, outside Island's item tree, so they do not
+            // inherit its palette; share the row's palette (from Island) explicitly.
+            palette: quick.palette
             onPowerRequested: on => quick.status.setWifi(on)
         }
     }
@@ -153,6 +156,8 @@ Row {
             backend: quick.bluetooth
             y: parent.height + 8
             x: parent.width - width
+            // See WifiPopup: overlay popups need Island's palette passed in explicitly.
+            palette: quick.palette
             onPowerRequested: on => quick.status.setBluetooth(on)
         }
     }

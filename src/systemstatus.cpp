@@ -19,6 +19,8 @@
 #include <QUrl>
 #include <KIdleTime>
 
+#include <memory>
+
 namespace
 {
 const QString kSink = QStringLiteral("@DEFAULT_AUDIO_SINK@");
@@ -145,10 +147,20 @@ bool SystemStatus::dndUntilActive(const QString &until, const QDateTime &now)
 void SystemStatus::run(const QString &program, const QStringList &args, std::function<void(const QString &)> done)
 {
     auto *proc = new QProcess(this);
-    connect(proc, &QProcess::finished, this, [proc, done] {
+    auto handled = std::make_shared<bool>(false);
+    auto finish = [proc, done, handled] {
+        if (*handled)
+            return;
+        *handled = true;
         if (done)
             done(QString::fromUtf8(proc->readAllStandardOutput()));
         proc->deleteLater();
+    };
+    connect(proc, &QProcess::finished, this, [finish] { finish(); });
+    connect(proc, &QProcess::errorOccurred, this, [finish](QProcess::ProcessError error) {
+        // A missing tool must not strand a chained step (e.g. rfkill before bluetoothctl).
+        if (error == QProcess::FailedToStart)
+            finish();
     });
     proc->start(program, args);
 }
@@ -354,7 +366,16 @@ void SystemStatus::setWifi(bool on)
 
 void SystemStatus::setBluetooth(bool on)
 {
-    run(QStringLiteral("bluetoothctl"), {QStringLiteral("power"), on ? QStringLiteral("on") : QStringLiteral("off")},
+    if (on) {
+        // BlueZ rejects power on while rfkill soft-blocks the adapter, the state Bluetooth is
+        // often left in; lift the block before powering it on. The next step runs either way.
+        run(QStringLiteral("rfkill"), {QStringLiteral("unblock"), QStringLiteral("bluetooth")}, [this](const QString &) {
+            run(QStringLiteral("bluetoothctl"), {QStringLiteral("power"), QStringLiteral("on")},
+                [this](const QString &) { refresh(); });
+        });
+        return;
+    }
+    run(QStringLiteral("bluetoothctl"), {QStringLiteral("power"), QStringLiteral("off")},
         [this](const QString &) { refresh(); });
 }
 

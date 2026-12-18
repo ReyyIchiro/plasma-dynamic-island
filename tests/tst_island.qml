@@ -1544,6 +1544,59 @@ Item {
             tryCompare(island, "open", false, 1500)
         }
 
+        function test_quick_popups_follow_island_palette() {
+            const wifi = createTemporaryObject(fakeWifiComp, stage)
+            const bt = createTemporaryObject(fakeBtComp, stage)
+            const { island } = make(null)
+            island.systemControls = true
+            island.wifiNetworks = wifi
+            island.bluetoothWatcher = bt
+            island.palette.accent = "#ffb300"
+            island.lightTheme = false
+            mouseMove(island, 10, 10)
+            mouseClick(island, 10, 10)
+            tryCompare(island, "mode", "open")
+            tryCompare(island, "width", island.size.w)
+            tryCompare(island, "height", island.size.h)
+            const wifiButton = findChild(island, "qb-wifi")
+            verify(wifiButton !== null)
+            mouseClick(wifiButton, 15, 15)
+            const wifiPopup = findChild(island, "wifiPopup")
+            tryCompare(wifiPopup, "opened", true)
+            const btPopup = findChild(island, "btPopup")
+            verify(btPopup !== null)
+
+            const roleNames = ["window", "windowText", "text", "placeholderText", "base",
+                               "alternateBase", "button", "dark", "brightText", "accent"]
+            const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase()
+            const checkPopup = popup => {
+                for (const role of roleNames)
+                    compare(String(popup.palette[role]), String(island.palette[role]))
+                compare(String(popup.background.color), String(popup.palette.alternateBase))
+                compare(String(popup.background.border.color), String(popup.palette.dark))
+            }
+            // Overlay popups do not inherit the island's palette on their own.
+            checkPopup(wifiPopup)
+            checkPopup(btPopup)
+            compare(String(wifiPopup.palette.accent), "#ffb300")
+            verify(!same(wifiPopup.palette.alternateBase, "#f7f7f7"))
+
+            // Custom colour and theme changes reach the already open popups.
+            island.customColor = "#203040"
+            tryVerify(() => same(wifiPopup.palette.window, island.palette.window))
+            checkPopup(wifiPopup)
+            checkPopup(btPopup)
+            island.customColor = "transparent"
+            island.lightTheme = true
+            tryVerify(() => same(wifiPopup.palette.window, island.palette.window))
+            compare(String(wifiPopup.palette.window), "#f2f2f7")
+            checkPopup(wifiPopup)
+            checkPopup(btPopup)
+            wifiPopup.close()
+            tryCompare(wifiPopup, "opened", false)
+            island.open = false
+        }
+
         function test_home_tab_fits_its_content() {
             for (const props of [null, {}]) {
                 const { island } = make(props)

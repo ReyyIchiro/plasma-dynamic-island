@@ -127,6 +127,13 @@ Semua perubahan lokal ditulis dalam commit terpisah di atas upstream. Ringkasnya
      (berhenti otomatis setelah 15 detik), connect/disconnect lewat D-Bus BlueZ, dan pairing
      lewat `bluetoothctl --agent NoInputNoOutput --timeout 25 pair <MAC>` dengan MAC tervalidasi
      dan argumen terstruktur. Alert/glance perangkat Bluetooth yang sudah ada tetap bekerja.
+   - Popup mengikuti tema island: karena `QQC.Popup` dirender di window overlay di luar pohon
+     item `Island`, `QuickButtons.qml` meneruskan `palette: quick.palette` secara eksplisit
+     sehingga background, border, teks, hover, dan accent mengikuti tema gelap/terang, custom
+     colour, serta accent Island, termasuk saat tema diubah selagi popup terbuka.
+   - Toggle Bluetooth di popup/klik kanan menyalakan adapter yang soft-blocked dengan menjalankan
+     `rfkill unblock bluetooth` sebelum `bluetoothctl power on`; kegagalan atau ketiadaan
+     `rfkill` tidak menghentikan langkah `bluetoothctl`.
    - Popup mengikuti tinggi daftar (maks 220 px) dan error (maks 4 baris) agar tetap di dalam
      kanvas `900×460`; panel ikut tumbuh di tab mana pun, input region tetap mengikuti island,
      dan keyboard Island aktif saat field password Wi-Fi tampil. Password dibuang saat popup
@@ -242,7 +249,9 @@ grep -A5 '^\[dynamic-island\]' ~/.config/kglobalshortcutsrc
   - Tidak ada `wlan0` (koneksi lewat `eth0`); alert internet khusus Wi-Fi tidak relevan. Karena
     tidak ada adapter Wi-Fi, daftar/scan/koneksi Wi-Fi live tidak dapat diverifikasi di mesin ini
     (diverifikasi lewat unit test dan QML mock). Adapter Bluetooth terdeteksi tetapi biasanya
-    powered off; scan/pair live memerlukan menyalakannya lebih dulu.
+    soft-blocked/powered off; toggle radio di popup kini mengangkat soft block `rfkill` sebelum
+    `bluetoothctl power on`, sehingga bisa dinyalakan dari island. Scan/pair live belum diuji
+    end-to-end.
   - `checkupdates` (`pacman-contrib`) tersedia; fitur hitungan update default-nya mati
     (Settings → Idle → Updates).
   - Kontrol volume memakai `plasma-pa`/`plasma-workspace` private QML module; update Plasma

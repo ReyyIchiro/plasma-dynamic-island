@@ -1,5 +1,8 @@
 #include "systemstatus.h"
 
+#include <QDir>
+#include <QFile>
+#include <QTemporaryDir>
 #include <QTest>
 
 class TestSystemStatus : public QObject
@@ -49,6 +52,94 @@ private Q_SLOTS:
         QCOMPARE(SystemStatus::parseBluetoothPowered(on), true);
         QCOMPARE(SystemStatus::parseBluetoothPowered(off), false);
         QCOMPARE(SystemStatus::parseBluetoothPowered(QString()), false);
+    }
+
+    void testBluetoothPowerLiftsRfkillBlock()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QVERIFY(QDir(dir.path()).mkdir(QStringLiteral("bin")));
+        const QString bin = dir.filePath(QStringLiteral("bin"));
+        const QString logPath = dir.filePath(QStringLiteral("calls.log"));
+        const QString poweredPath = dir.filePath(QStringLiteral("powered"));
+
+        auto writeTool = [&bin](const QString &name, const QByteArray &body) {
+            QFile file(bin + QLatin1Char('/') + name);
+            return file.open(QIODevice::WriteOnly) && file.write(body) == body.size()
+                && file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+        };
+        QVERIFY(writeTool(QStringLiteral("rfkill"),
+                          "#!/bin/sh\nprintf 'rfkill %s\\n' \"$*\" >> \"$DYNAMIC_ISLAND_TEST_LOG\"\n"));
+        QVERIFY(writeTool(QStringLiteral("bluetoothctl"),
+                          "#!/bin/sh\n"
+                          "printf 'bluetoothctl %s\\n' \"$*\" >> \"$DYNAMIC_ISLAND_TEST_LOG\"\n"
+                          "if [ \"$1\" = show ]; then\n"
+                          "  if [ -f \"$DYNAMIC_ISLAND_TEST_POWERED\" ]; then printf '\\tPowered: yes\\n'; else printf '\\tPowered: no\\n'; fi\n"
+                          "elif [ \"$1\" = power ] && [ \"$2\" = on ]; then\n"
+                          "  : > \"$DYNAMIC_ISLAND_TEST_POWERED\"\n"
+                          "elif [ \"$1\" = power ] && [ \"$2\" = off ]; then\n"
+                          "  rm -f \"$DYNAMIC_ISLAND_TEST_POWERED\"\n"
+                          "fi\n"));
+        QVERIFY(writeTool(QStringLiteral("wpctl"), "#!/bin/sh\nprintf 'Volume: 0.30\\n'\n"));
+        QVERIFY(writeTool(QStringLiteral("nmcli"),
+                          "#!/bin/sh\ncase \"$*\" in *radio*wifi*) printf 'disabled\\n';; esac\n"));
+
+        struct EnvGuard {
+            QByteArray path = qgetenv("PATH");
+            QByteArray log = qgetenv("DYNAMIC_ISLAND_TEST_LOG");
+            QByteArray powered = qgetenv("DYNAMIC_ISLAND_TEST_POWERED");
+            bool hadLog = qEnvironmentVariableIsSet("DYNAMIC_ISLAND_TEST_LOG");
+            bool hadPowered = qEnvironmentVariableIsSet("DYNAMIC_ISLAND_TEST_POWERED");
+            ~EnvGuard()
+            {
+                qputenv("PATH", path);
+                if (hadLog)
+                    qputenv("DYNAMIC_ISLAND_TEST_LOG", log);
+                else
+                    qunsetenv("DYNAMIC_ISLAND_TEST_LOG");
+                if (hadPowered)
+                    qputenv("DYNAMIC_ISLAND_TEST_POWERED", powered);
+                else
+                    qunsetenv("DYNAMIC_ISLAND_TEST_POWERED");
+            }
+        } guard;
+        qputenv("PATH", bin.toLocal8Bit() + ':' + guard.path);
+        qputenv("DYNAMIC_ISLAND_TEST_LOG", logPath.toLocal8Bit());
+        qputenv("DYNAMIC_ISLAND_TEST_POWERED", poweredPath.toLocal8Bit());
+
+        auto calls = [&logPath]() {
+            QFile file(logPath);
+            if (!file.open(QIODevice::ReadOnly))
+                return QStringList();
+            return QString::fromUtf8(file.readAll()).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+        };
+        auto powerCalls = [&calls]() {
+            QStringList out;
+            for (const QString &line : calls()) {
+                if (line.startsWith(QLatin1String("rfkill "))
+                    || line.startsWith(QLatin1String("bluetoothctl power ")))
+                    out.append(line);
+            }
+            return out;
+        };
+
+        {
+            SystemStatus status;
+            QTRY_VERIFY_WITH_TIMEOUT(calls().contains(QStringLiteral("bluetoothctl show")), 5000);
+            QFile::remove(logPath);
+
+            status.setBluetooth(true);
+            QTRY_COMPARE_WITH_TIMEOUT(powerCalls(), (QStringList{QStringLiteral("rfkill unblock bluetooth"),
+                                                                 QStringLiteral("bluetoothctl power on")}), 5000);
+            QVERIFY(QFile::exists(poweredPath));
+            QTRY_VERIFY_WITH_TIMEOUT(calls().contains(QStringLiteral("bluetoothctl show")), 5000);
+
+            QFile::remove(logPath);
+            status.setBluetooth(false);
+            QTRY_COMPARE_WITH_TIMEOUT(powerCalls(), QStringList{QStringLiteral("bluetoothctl power off")}, 5000);
+            QVERIFY(!QFile::exists(poweredPath));
+            QTRY_VERIFY_WITH_TIMEOUT(calls().contains(QStringLiteral("bluetoothctl show")), 5000);
+        }
     }
 
     void testParseBattery()

@@ -58,9 +58,11 @@ Only the repository name differs (`plasma-dynamic-island`); the installed app is
   Wi-Fi list supports scanning, joining networks (with an inline password prompt for new or
   re-entered credentials), disconnecting, and switching the radio off or on. The Bluetooth list
   shows connected, paired, and discovered devices with connect, disconnect, and pair actions.
-  Live updates, scanning, and discovery run only while the relevant popup is open. The island
-  stays open while the pointer is over an open popup and closes once the pointer leaves both
-  the island and the popup.
+  Live updates, scanning, and discovery run only while the relevant popup is open. Both popups
+  use the island's theme, custom colour and accent. Turning Bluetooth on first lifts a soft
+  rfkill block (the state Plasma leaves behind when it turns Bluetooth off) and then powers the
+  adapter. The island stays open while the pointer is over an open popup and closes once the
+  pointer leaves both the island and the popup.
 - **Tests and contributor docs:** 16 CTest targets (one offscreen QML suite covering 24 QML test
   files, plus 15 C++ tests) and maintainer/AI guides in [`AGENTS.md`](AGENTS.md) and
   [`docs/`](docs/INDEX.md).
@@ -232,12 +234,14 @@ VPN and system-health alerts are not gated by that section.
 The panel can show buttons for **Battery**, **Volume**, **Wi-Fi**, **Bluetooth** (with a badge for a
 connected device's battery), **Do Not Disturb**, **Keep screen awake**, **Screenshot** and **Lock**.
 Choose which are visible in **Settings → Quick buttons**. They use `wpctl`, `nmcli`,
-`bluetoothctl`, `spectacle` and `loginctl`. Left-click **Wi-Fi** or **Bluetooth** to open its
-device list inside the island; right-click either button to turn its radio on or off. The popups
-also include scan/refresh and radio controls. Wi-Fi networks can be joined with an inline password
-prompt, disconnected or ignored by connecting elsewhere; Bluetooth entries show connected, paired
-or available state and offer Pair, Connect or Disconnect as appropriate. The island stays open
-while the pointer is over an open popup and closes after the pointer leaves both.
+`bluetoothctl`, `rfkill`, `spectacle` and `loginctl`. Left-click **Wi-Fi** or **Bluetooth** to
+open its device list inside the island; right-click either button to turn its radio on or off.
+The popups also include scan/refresh and radio controls, and follow the island's theme, custom
+colour and accent. Turning Bluetooth on lifts a soft rfkill block before powering the adapter.
+Wi-Fi networks can be joined with an inline password prompt, disconnected or ignored by
+connecting elsewhere; Bluetooth entries show connected, paired or available state and offer Pair,
+Connect or Disconnect as appropriate. The island stays open while the pointer is over an open
+popup and closes after the pointer leaves both.
 
 ### Appearance
 
@@ -337,7 +341,8 @@ bus; the island does not run a shell or pass Wi-Fi passwords to command-line too
 entered in the popup is sent only to NetworkManager as a D-Bus secret, is never written to the
 island's own config or logs, and is cleared from the popup when it is submitted, cancelled or
 closed. Saved Wi-Fi profiles themselves belong to NetworkManager. Bluetooth listing uses BlueZ
-over D-Bus; pairing runs `bluetoothctl` directly with a validated device address and no shell.
+over D-Bus; pairing runs `bluetoothctl` directly with a validated device address and no shell,
+and turning the Bluetooth radio on runs `rfkill unblock bluetooth` before `bluetoothctl power on`.
 Scanning and Bluetooth discovery are active only while their popup is open.
 
 ## Where things are stored

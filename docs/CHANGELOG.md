@@ -24,6 +24,36 @@ Log perubahan fork pribadi `ReyyIchiro/plasma-dynamic-island` (di atas upstream
 
 ---
 
+## 2026-12-18 — fix: power Bluetooth on past rfkill and theme the quick popups
+
+- **Perubahan:** `SystemStatus::setBluetooth(true)` sekarang menjalankan
+  `rfkill unblock bluetooth` sebelum `bluetoothctl power on`; BlueZ menolak `power on` dengan
+  `org.bluez.Error.Blocked` selama adapter di-soft-block (mis. setelah dimatikan dari Plasma).
+  `SystemStatus::run()` menyelesaikan proses berantai tepat sekali dan tetap melanjutkan langkah
+  berikutnya bila `rfkill` tidak terpasang. `QuickButtons.qml` meneruskan `palette: quick.palette`
+  ke `WifiPopup` dan `BluetoothDevices`; karena popup hidup di window overlay di luar pohon item
+  `Island`, palette tidak diwarisi, dan sekarang background/border/teks/hover/accent popup
+  mengikuti tema gelap/terang, custom colour, dan accent Island, termasuk saat tema diubah
+  selagi popup terbuka.
+- **Alasan/dampak:** toggle Bluetooth di popup kembali berfungsi untuk adapter yang soft-blocked,
+  dan popup Wi-Fi/Bluetooth tidak lagi tampil dengan palette Qt terang default di island gelap.
+  Tidak ada data tambahan yang dikirim atau file pengguna yang diubah.
+- **Dokumen diperbarui:** `docs/ARCHITECTURE.md`, `FORK.md`, `README.md`, `docs/CHANGELOG.md`.
+- **Verifikasi:** test C++ `testBluetoothPowerLiftsRfkillBlock` gagal tanpa fix (hanya
+  `bluetoothctl power on` tercatat) dan lulus setelahnya dengan urutan `rfkill unblock bluetooth`
+  → `bluetoothctl power on`, state powered berubah, dan `bluetoothctl show` dipanggil ulang. Test
+  QML `test_quick_popups_follow_island_palette` gagal tanpa fix (`#efefef` vs `#000000`) dan
+  lulus setelahnya untuk kedua popup, termasuk perubahan custom colour dan light theme saat
+  popup terbuka. QML offscreen: `tst_island` 145/145, `tst_quickbuttons` 6/6, `tst_wifipopup`
+  9/9, `tst_btdevices` 10/10. CTest penuh lewat `systemd-run --user ... ctest --test-dir build
+  --output-on-failure`: **16/16 passed** (total 89,98 dtk). Build + install ulang normal (stop
+  unit autostart, `cmake --install build`, start): service `active/running` (MainPID 271681),
+  journal tanpa warning, D-Bus `io.github.alnyz.DynamicIsland` dimiliki proses baru, `plasmarc
+  [OSD] Enabled=false`, `plasma-state.json` mode `600`. State Bluetooth dikembalikan ke kondisi
+  awal (soft-blocked, powered off) agar pengguna bisa menguji toggle dari popup.
+
+---
+
 ## 2026-12-18 — fix: keep panel open while hovering Wi-Fi and Bluetooth popups
 
 - **Perubahan:** `QQC.Popup` Wi-Fi/Bluetooth dirender di window overlay di luar pohon item

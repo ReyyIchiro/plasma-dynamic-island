@@ -255,9 +255,11 @@ saat ini. Tujuannya agar AI agent memahami alur sebelum mengubah apa pun. Aturan
 
 - **Klik:** tombol cepat Wi-Fi/Bluetooth di `QuickButtons.qml` membuka popup dengan klik kiri;
   klik kanan memanggil `status.setWifi(bool)`/`status.setBluetooth(bool)` (`SystemStatus` tetap
-  memakai `nmcli radio wifi` / `bluetoothctl power` untuk status cepat). Toggle radio di header
-  popup memancarkan `powerRequested(bool)` dan lewat jalur yang sama. Tombol Volume tetap membuka
-  tab mixer, scroll mengubah volume, klik kanan mute.
+  memakai `nmcli radio wifi` / `bluetoothctl power` untuk status cepat; menyalakan Bluetooth
+  menjalankan `rfkill unblock bluetooth` lebih dulu karena BlueZ menolak `power on` selama
+  adapter soft-blocked, dan langkah `bluetoothctl` tetap dijalankan bila `rfkill` tidak ada).
+  Toggle radio di header popup memancarkan `powerRequested(bool)` dan lewat jalur yang sama.
+  Tombol Volume tetap membuka tab mixer, scroll mengubah volume, klik kanan mute.
 - **Siklus hidup popup:** `onAboutToShow` memanggil `backend.clearError()` dan `setActive(true)`;
   `onAboutToHide`/destroy memanggil `setActive(false)`. `WifiNetworks` hanya berlangganan sinyal
   NetworkManager, scan, dan refresh saat aktif; `BluetoothWatcher` hanya menjalankan discovery
@@ -286,9 +288,13 @@ saat ini. Tujuannya agar AI agent memahami alur sebelum mengubah apa pun. Aturan
   dengan argumen terstruktur (tanpa shell, address divalidasi regex MAC 6 byte) lalu connect
   setelah 250 ms. Error BlueZ/D-Bus dipetakan ke pesan singkat; `busyPath` mencegah aksi ganda.
 - **Tampilan/test:** `WifiPopup.qml`/`BluetoothDevices.qml` memakai `QQC.Popup` bertema island
-  (palet sama, header uppercase, tombol radio/refresh, baris 46 px, hover, action). Semua kontrol
-  penting punya `objectName` dan diuji lewat `tests/tst_wifipopup.qml`,
-  `tests/tst_btdevices.qml`, `tests/tst_quickbuttons.qml`, serta integrasi di `tests/tst_island.qml`.
+  (palet sama, header uppercase, tombol radio/refresh, baris 46 px, hover, action). Karena popup
+  dirender di window overlay di luar item tree `Island`, `QuickButtons.qml` meneruskan
+  `palette: quick.palette` secara eksplisit; background, border, teks, hover, dan accent popup
+  mengikuti tema gelap/terang, custom colour, dan accent Island dan berubah langsung saat tema
+  berganti. Semua kontrol penting punya `objectName` dan diuji lewat
+  `tests/tst_wifipopup.qml`, `tests/tst_btdevices.qml`, `tests/tst_quickbuttons.qml`, serta
+  integrasi di `tests/tst_island.qml`.
 
 ### 6.4 Gerbang alert di `Main.qml`
 
@@ -626,7 +632,8 @@ MAC tervalidasi; connect/disconnect memakai D-Bus BlueZ.
     parsing, tema, kontras, kontrak data, dll.
   - `tests/tst_island.qml` — perilaku visual/state Island dengan fake player/timer, termasuk
     ukuran & isi alert (mis. `test_profile_alert`) menggunakan `objectName`, hover popup quick
-    Wi-Fi/Bluetooth yang menjaga panel tetap terbuka, dan pembersihan hover saat popup ditutup.
+    Wi-Fi/Bluetooth yang menjaga panel tetap terbuka, pembersihan hover saat popup ditutup, dan
+    palette popup quick yang mengikuti tema/custom colour/accent Island secara langsung.
   - `tests/tst_settings.qml` — SettingsWindow/search, label; test lain per fitur (`tst_timer`,
     `tst_prefs`, `tst_components`, `tst_jobs`, `tst_weather`, `tst_lyrics`, `tst_playersource`,
     `tst_notificationstab`, `tst_wifipopup`, `tst_btdevices`, `tst_quickbuttons`, dll) — total 24
@@ -637,7 +644,9 @@ MAC tervalidasi; connect/disconnect memakai D-Bus BlueZ.
   dengan `QTemporaryDir`, serta `PlasmaSettings` dengan folder config palsu. `tst_wifinetworks`
   menguji validasi password/keamanan, `buildSettings`/`updateSettings`, dedup/urutan jaringan,
   pemetaan error, dan format wire `NmSettings` lewat `dbus-run-session`; `tst_watchers`
-  menguji `BluetoothWatcher::deviceList`/`describeError`/`validAddress`.
+  menguji `BluetoothWatcher::deviceList`/`describeError`/`validAddress`. `tst_systemstatus`
+  menaruh tool palsu (`rfkill`, `bluetoothctl`, `wpctl`, `nmcli`) di `PATH` sementara untuk
+  memeriksa urutan `rfkill unblock bluetooth` → `bluetoothctl power on`/`off` dan refresh status.
 - Test watcher live/D-Bus:
   - `cpp_watchers` membutuhkan session D-Bus asli untuk test `FullScreenWatcher` (nama
     `io.github.alnyz.DynamicIsland`) dan `NotificationWatcher`/`JobWatcher`/`PowerProfileWatcher`.

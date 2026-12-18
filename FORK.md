@@ -134,12 +134,15 @@ ingat commit lokal ikut dihitung `git rev-list --count HEAD`.
 
 Autostart login memakai standar XDG/KDE:
 `~/.config/autostart/dynamic-island.desktop` dengan `Exec="/home/raihan/.local/bin/dynamic-island"`
-(atau aktifkan **Settings → General → Start at login** di island setelah dijalankan). File ini
-dibaca KDE saat login berikutnya. Untuk sesi yang sedang berjalan, jalankan island lewat
-user manager agar mendapat session D-Bus yang benar:
+(atau aktifkan **Settings → General → Start at login** di island setelah dijalankan). Di sesi
+KDE dengan `systemd-xdg-autostart-generator`, file ini menjadi unit user
+`app-dynamic\x2disland@autostart.service` yang dijalankan otomatis saat login.
+
+Untuk sesi yang sedang berjalan tanpa lewat autostart, jalankan island manual lewat user
+manager agar mendapat session D-Bus yang benar:
 
 ```sh
-systemd-run --user --unit=dynamic-island-current --collect \
+systemd-run --user --unit=dynamic-island-manual --collect \
   --setenv=XDG_RUNTIME_DIR=/run/user/1000 \
   --setenv=WAYLAND_DISPLAY=wayland-1 \
   --setenv=DISPLAY=:0 \
@@ -148,23 +151,32 @@ systemd-run --user --unit=dynamic-island-current --collect \
   /home/raihan/.local/bin/dynamic-island
 ```
 
-Hentikan dengan `systemctl --user stop dynamic-island-current` (atau kirim `SIGTERM`); jangan
-`kill -9` kecuali terpaksa, karena SIGKILL tidak bisa memulihkan pengaturan Plasma saat itu
-(akan dipulihkan pada start berikutnya atau `--restore-plasma`).
+Cara paling aman menghentikan island yang berjalan adalah lewat user manager (atau kirim
+`SIGTERM`); jangan `kill -9` kecuali terpaksa, karena SIGKILL tidak bisa memulihkan pengaturan
+Plasma saat itu (akan dipulihkan pada start berikutnya atau `--restore-plasma`).
+
+```sh
+# hentikan (unit autostart hasil generator XDG; tanda kutip penting karena ada backslash)
+systemctl --user stop 'app-dynamic\x2disland@autostart.service'
+# atau jika dijalankan manual lewat systemd-run di atas:
+systemctl --user stop dynamic-island-manual.service
+# atau fallback tanpa systemd (SIGTERM memicu pemulihan Plasma):
+pkill -TERM -x dynamic-island
+```
 
 ## 4. Status instalasi di laptop ini
 
 - Prefix: `~/.local` (bukan `/usr`); desktop entry di
   `~/.local/share/applications/dynamic-island.desktop`.
-- Autostart: `~/.config/autostart/dynamic-island.desktop`.
-- Instance saat ini dijalankan lewat unit transient `dynamic-island-current.service` di
-  systemd user manager; unit transient hilang saat logout/reboot dan diganti autostart KDE.
+- Autostart: `~/.config/autostart/dynamic-island.desktop`; setelah reboot terverifikasi
+  dijalankan systemd user sebagai `app-dynamic\x2disland@autostart.service` (generated dari
+  autostart desktop entry).
 - Cek cepat:
 
 ```sh
 pgrep -a -f '/home/raihan/.local/bin/dynamic-island'
 busctl --user list | grep -i alnyz
-systemctl --user status dynamic-island-current.service --no-pager
+systemctl --user status 'app-dynamic\x2disland@autostart.service' --no-pager
 grep -A5 '^\[dynamic-island\]' ~/.config/kglobalshortcutsrc
 ```
 
@@ -228,8 +240,10 @@ git merge --ff-only upstream/main           # jika belum ada divergensi; jika ti
 cmake --build build -j"$(nproc)"
 ctest --test-dir build --output-on-failure
 # hentikan island yang berjalan dulu sebelum install ulang:
-systemctl --user stop dynamic-island-current 2>/dev/null || true
+systemctl --user stop 'app-dynamic\x2disland@autostart.service' 2>/dev/null || true
 cmake --install build
+# jalankan lagi setelah binary terpasang:
+systemctl --user start 'app-dynamic\x2disland@autostart.service'
 ```
 
 Setelah update upstream yang menyentuh perilaku Plasma OSD/popup, cek ulang test
@@ -279,7 +293,7 @@ hanya dengan rencana migrasi.
 Hentikan island dengan normal lalu pulihkan Plasma:
 
 ```sh
-systemctl --user stop dynamic-island-current 2>/dev/null || true
+systemctl --user stop 'app-dynamic\x2disland@autostart.service' 2>/dev/null || true
 # jika perlu memulihkan paksa (hanya saat island tidak berjalan):
 ~/.local/bin/dynamic-island --restore-plasma
 ```
@@ -291,6 +305,7 @@ rm -f ~/.local/bin/dynamic-island
 rm -f ~/.local/share/applications/dynamic-island.desktop
 rm -f ~/.local/share/dynamic-island/adzan.ogg
 rm -f ~/.config/autostart/dynamic-island.desktop
+systemctl --user daemon-reload
 update-desktop-database ~/.local/share/applications 2>/dev/null || true
 kbuildsycoca6 --noincremental 2>/dev/null || true
 ```

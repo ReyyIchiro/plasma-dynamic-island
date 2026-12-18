@@ -160,7 +160,7 @@ Peta dokumen yang harus diperbarui sesuai jenis perubahan:
 | Fitur/perilaku fork, operasional, pemulihan Plasma, autostart, sinkronisasi upstream | `FORK.md` |
 | Alur/arsitektur/komponen baru, integrasi D-Bus/KDE, storage, keamanan, performa | `docs/ARCHITECTURE.md` |
 | Aturan/prosedur kerja AI, playbook, perintah verifikasi | `AGENTS.md` dan/atau `docs/AI_WORKFLOW.md` |
-| Ringkasan fitur untuk pengguna upstream | `README.md` (hanya jika relevan) |
+| Ringkasan fitur untuk pengguna fork (tetap jujur menyebut asal upstream) | `README.md` (hanya jika relevan) |
 
 Jangan membuat salinan dokumentasi yang saling bertentangan. Setiap dokumen punya pemilik topik
 (canonical source) seperti dijelaskan di [`docs/INDEX.md`](docs/INDEX.md).
@@ -280,7 +280,7 @@ Sebuah perubahan belum selesai sampai seluruh poin yang relevan terpenuhi:
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Arsitektur runtime, alur data/alert, D-Bus/Plasma, storage, network, test |
 | [`docs/CHANGELOG.md`](docs/CHANGELOG.md) | Log setiap update fork + template entri wajib |
 | [`FORK.md`](FORK.md) | Sejarah/batas fork, build/install, status mesin, keamanan, sinkronisasi upstream, recovery |
-| [`README.md`](README.md) | Dokumentasi pengguna upstream + ringkasan fitur |
+| [`README.md`](README.md) | Dokumentasi pengguna fork: fitur, build/install, pemulihan Plasma, privasi, atribusi upstream & lisensi |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Konvensi upstream (tetap berlaku untuk gaya kode/commit) |
 | [`CLAUDE.md`](CLAUDE.md), [`GEMINI.md`](GEMINI.md), [`.github/copilot-instructions.md`](.github/copilot-instructions.md) | Pointer ringkas ke dokumen ini untuk AI tool masing-masing |
 

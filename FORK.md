@@ -364,5 +364,7 @@ branch cadangan dulu: `git branch backup-fork-lokal`).
 
 ## 10. Lisensi
 
-MIT, lihat `LICENSE`. Semua perubahan lokal tetap di bawah MIT; hormati lisensi dan atribusi
+MIT, lihat `LICENSE`. Lisensi mempertahankan baris asli `Copyright (c) 2026 Alnyz` dan
+menambahkan baris `Copyright (c) 2026 ReyyIchiro (fork modifications)`; jangan menghapus baris
+asli saat memperbarui file. Semua perubahan lokal tetap di bawah MIT; hormati lisensi dan atribusi
 upstream saat fork ini dipublikasikan.

@@ -24,6 +24,25 @@ Log perubahan fork pribadi `ReyyIchiro/plasma-dynamic-island` (di atas upstream
 
 ---
 
+## 2026-12-18 — docs: rewrite README for the fork and add fork copyright notice
+
+- **Perubahan:** `README.md` ditulis ulang sebagai dokumentasi pengguna fork
+  `ReyyIchiro/plasma-dynamic-island`: pemberitahuan fork di awal dan kredit/lisensi di akhir,
+  identitas aplikasi yang dipertahankan, daftar perubahan fork, requirement/build/test/install,
+  pemulihan Plasma (`--restore-plasma`), fitur, setting, layanan jaringan & privasi, lokasi data,
+  dan tautan dokumen maintainer. `LICENSE` mempertahankan baris asli `Copyright (c) 2026 Alnyz`
+  dan menambahkan `Copyright (c) 2026 ReyyIchiro (fork modifications)`. Referensi README di
+  `AGENTS.md`, `docs/INDEX.md`, `docs/AI_WORKFLOW.md`, dan `FORK.md` disesuaikan.
+- **Alasan/dampak:** README kini menjelaskan repo fork secara utuh atas nama maintainer fork tanpa
+  menghapus atribusi upstream atau melanggar MIT; tidak ada perubahan kode runtime.
+- **Dokumen diperbarui:** `README.md`, `LICENSE`, `AGENTS.md`, `docs/INDEX.md`,
+  `docs/AI_WORKFLOW.md`, `docs/CHANGELOG.md`, `FORK.md`.
+- **Verifikasi:** link/path internal divalidasi; fakta fitur, setting, endpoint jaringan,
+  permission, dan batasan full-screen dicocokkan dengan source; `git diff --check`; docs/lisensi
+  saja sehingga test runtime tidak dijalankan ulang.
+
+---
+
 ## 2026-12-18 — docs: add AI contributor and architecture guide
 
 - **Perubahan:** menambahkan panduan kontributor AI (`AGENTS.md`), peta dokumentasi

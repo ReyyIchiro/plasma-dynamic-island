@@ -330,7 +330,7 @@ perbarui dokumen sesuai jenis perubahan:
 | Perilaku fork, operasional, keamanan, autostart, pemulihan Plasma, sinkronisasi upstream | `FORK.md` |
 | Alur/komponen baru, D-Bus/Plasma/KWin, storage, jaringan, performa, arsitektur test | `docs/ARCHITECTURE.md` |
 | Aturan/prosedur kerja AI, perintah, playbook | `AGENTS.md` dan/atau `docs/AI_WORKFLOW.md` |
-| Fitur yang terlihat pengguna (ringkasan fitur/setting) | `README.md` (jika relevan) |
+| Fitur yang terlihat pengguna (ringkasan fitur/setting) | `README.md` (jika relevan; jaga atribusi upstream & lisensi) |
 
 Jangan menulis fakta yang sama di banyak dokumen secara berbeda: tentukan pemilik topik
 (`docs/INDEX.md`) dan tautkan. Jika fakta berubah, perbarui **semua** dokumen yang menyebutnya

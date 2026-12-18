@@ -25,7 +25,7 @@ Repository ini adalah fork pribadi `ReyyIchiro/plasma-dynamic-island` dari upstr
 | Arsitektur teknis & alur runtime | [`docs/ARCHITECTURE.md`](ARCHITECTURE.md) | Perbarui jika komponen/alur/integrasi/storage berubah |
 | Riwayat perubahan fork | [`docs/CHANGELOG.md`](CHANGELOG.md) | **Wajib diisi setiap update** |
 | Sejarah fork, status laptop, install/autostart, keamanan operasional, sync upstream, recovery | [`FORK.md`](../FORK.md) | Dokumen operasional utama pemilik fork |
-| Fitur untuk pengguna (gaya upstream) | [`README.md`](../README.md) | Jaga tetap ramah upstream; jangan masukkan detail internal AI |
+| Fitur untuk pengguna (fork; atribusi upstream dan lisensi wajib jelas) | [`README.md`](../README.md) | Tulis untuk pengguna; jangan masukkan detail internal AI; jangan klaim kode asli sebagai milik fork |
 | Pointer AI tool lain | [`CLAUDE.md`](../CLAUDE.md), [`GEMINI.md`](../GEMINI.md), [`.github/copilot-instructions.md`](../.github/copilot-instructions.md) | Hanya menaut ke `AGENTS.md` dan dokumen ini; jangan menaruh aturan baru di sini |
 | Cara kontribusi upstream | [`CONTRIBUTING.md`](../CONTRIBUTING.md) | Konvensi commit/gaya kode tetap berlaku |
 

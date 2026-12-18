@@ -111,9 +111,33 @@ Semua perubahan lokal ditulis dalam commit terpisah di atas upstream. Ringkasnya
      Plasma yang muncul. Perubahan profil dari skrip (`powerprofilesctl set ...`) memang tidak
      meminta OSD, jadi tidak ditampilkan oleh island. Jika koneksi monitor gagal atau Plasma
      mengubah panggilan OSD-nya, watcher hanya berhenti diam-diam tanpa mengganggu island.
-7. **Test**: `tests/cpp/tst_instanceguard.cpp` baru; test PlasmaSettings (pilihan pengguna,
-   pemulihan setelah "crash", OSD yang sudah off), test permission folder/file, test quoting
-   autostart, test `PowerProfileWatcher`, dan test QML untuk ukuran/isi alert `profile`.
+7. **Daftar Wi-Fi dan Bluetooth dari tombol cepat** (`src/wifinetworks.{h,cpp}`,
+   `src/bluetoothwatcher.{h,cpp}`, `qml/WifiPopup.qml`, `qml/BluetoothDevices.qml`,
+   `qml/QuickButtons.qml`, `qml/HomePanel.qml`, `qml/Island.qml`, `qml/Main.qml`)
+   - Klik kiri tombol Wi-Fi/Bluetooth membuka popup daftar perangkat bergaya island; klik kanan
+     tetap menyalakan/mematikan radio. Header popup punya toggle radio dan refresh/scan.
+   - Wi-Fi memakai D-Bus sistem NetworkManager langsung (`WifiNetworks`): daftar jaringan
+     terdekat (connected lebih dulu, lalu sinyal terkuat), scan hanya saat popup terbuka,
+     connect jaringan baru/profil tersimpan, prompt password inline, disconnect, dan radio.
+     Password hanya dikirim ke NetworkManager lewat secret D-Bus; tidak pernah lewat argumen
+     proses, shell, log, atau ditulis island ke disk. Profil tersimpan tetap dipakai ulang;
+     password baru bisa dimasukkan lagi setelah kegagalan autentikasi.
+   - `BluetoothWatcher` kini juga menyediakan daftar connected/paired/discovered (battery/RSSI),
+     status adapter `present`/`powered`/`discovering`, discovery hanya saat popup terbuka
+     (berhenti otomatis setelah 15 detik), connect/disconnect lewat D-Bus BlueZ, dan pairing
+     lewat `bluetoothctl --agent NoInputNoOutput --timeout 25 pair <MAC>` dengan MAC tervalidasi
+     dan argumen terstruktur. Alert/glance perangkat Bluetooth yang sudah ada tetap bekerja.
+   - Popup mengikuti tinggi daftar (maks 220 px) dan error (maks 4 baris) agar tetap di dalam
+     kanvas `900×460`; panel ikut tumbuh di tab mana pun, input region tetap mengikuti island,
+     dan keyboard Island aktif saat field password Wi-Fi tampil. Password dibuang saat popup
+     ditutup.
+8. **Test**: `tests/cpp/tst_instanceguard.cpp` dan `tests/cpp/tst_wifinetworks.cpp` baru; test
+   PlasmaSettings (pilihan pengguna, pemulihan setelah "crash", OSD yang sudah off), test
+   permission folder/file, test quoting autostart, test `PowerProfileWatcher`, test
+   `WifiNetworks` (validasi password/keamanan, settings, dedup, error, format wire D-Bus), test
+   watcher `BluetoothWatcher`, test QML untuk ukuran/isi alert `profile`, popup Wi-Fi/Bluetooth,
+   tombol cepat, dan tinggi popup tanpa keluar kanvas (total 16 CTest target, 24 file QML, 15 test
+   C++).
 
 ## 3. Build, test, dan install lokal
 
@@ -136,7 +160,7 @@ cmake --install build
 Catatan test:
 
 - Jika dijalankan dari sesi KDE biasa, `ctest --test-dir build --output-on-failure` langsung
-  lulus 15/15 test.
+  lulus 16/16 test.
 - Dari shell/SSH yang bukan sesi D-Bus asli (misalnya sandbox tool), test
   `cpp_watchers::fullScreenWatcherWithoutServiceLoadsNothing` butuh session bus yang bisa
   diautentikasi libdbus. Jalankan lewat `dbus-run-session -- ctest --test-dir build
@@ -213,7 +237,10 @@ grep -A5 '^\[dynamic-island\]' ~/.config/kglobalshortcutsrc
     upstream: `src/systemstatus.cpp` membaca path baterai tetap `/sys/class/power_supply/BAT0/`,
     jadi pembacaan baterai belum menemukan `BAT1` di laptop ini sampai path tersebut ditangani
     (belum diubah di fork).
-  - Tidak ada `wlan0` (koneksi lewat `eth0`); alert internet khusus Wi-Fi tidak relevan.
+  - Tidak ada `wlan0` (koneksi lewat `eth0`); alert internet khusus Wi-Fi tidak relevan. Karena
+    tidak ada adapter Wi-Fi, daftar/scan/koneksi Wi-Fi live tidak dapat diverifikasi di mesin ini
+    (diverifikasi lewat unit test dan QML mock). Adapter Bluetooth terdeteksi tetapi biasanya
+    powered off; scan/pair live memerlukan menyalakannya lebih dulu.
   - `checkupdates` (`pacman-contrib`) tersedia; fitur hitungan update default-nya mati
     (Settings → Idle → Updates).
   - Kontrol volume memakai `plasma-pa`/`plasma-workspace` private QML module; update Plasma
@@ -231,10 +258,17 @@ grep -A5 '^\[dynamic-island\]' ~/.config/kglobalshortcutsrc
   restore otomatis terjadi saat start berikutnya.
 - **Proses dan D-Bus**: aplikasi berjalan tanpa sandbox dengan hak user biasa. Ia memanggil
   D-Bus sesi (`org.freedesktop.Notifications`, `org.kde.KWin`, MPRIS, KGlobalAccel,
-  NetworkManager/UPower/portal bila relevan) dan membaca `/proc`, `/sys`.
+  NetworkManager/UPower/portal bila relevan) dan D-Bus sistem (termasuk NetworkManager untuk
+  daftar/koneksi Wi-Fi dan BlueZ untuk perangkat Bluetooth), serta membaca `/proc`, `/sys`.
 - **Perintah eksternal**: nama desktop entry untuk `gtk-launch` divalidasi regex
   `^[\w.-]+$`; input KWin script di-quote dengan JSON. Upgrade update memilih `paru -Syu`,
   `yay -Syu`, atau `sudo pacman -Syu` di terminal `konsole`; ini aksi eksplisit pengguna.
+  Pairing Bluetooth memakai argumen terstruktur
+  `bluetoothctl --agent NoInputNoOutput --timeout 25 pair <MAC>` dengan MAC tervalidasi dan tanpa
+  shell.
+- **Password Wi-Fi**: hanya dikirim sebagai secret D-Bus ke NetworkManager; island tidak
+  menuliskannya ke config/log sendiri dan tidak pernah memasukkannya ke argumen proses. Teks
+  password di form popup dibuang saat submit, batal, atau popup ditutup.
 - **Jaringan**: semua fitur jaringan bisa dimatikan di Settings. Endpoint HTTP polos
   `ping.archlinux.org/nm-check.txt` hanya untuk deteksi online/offline; tidak mengirim data
   pengguna. Pertimbangkan mematikan alert internet bila tidak ingin koneksi HTTP polos.

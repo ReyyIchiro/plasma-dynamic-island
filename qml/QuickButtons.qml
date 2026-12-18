@@ -1,13 +1,23 @@
 import QtQuick
 import QtQuick.Controls as QQC
 import org.kde.kirigami as Kirigami
-import Island
 import "logic.js" as L
 
 Row {
     id: quick
 
     spacing: 6
+    // SystemStatus, or a stand-in in tests.
+    property var status: ({
+        battery: -1, charging: false, volume: 0, muted: false,
+        wifi: false, bluetooth: false, dnd: false, keepAwake: false,
+        toggleMute: function() {}, changeVolume: function() {}, setWifi: function() {},
+        setBluetooth: function() {}, setDnd: function() {}, setKeepAwake: function() {},
+        screenshot: function() {}, lock: function() {}
+    })
+    // WifiNetworks and BluetoothWatcher, handed to the popups.
+    property var wifi: null
+    property var bluetooth: null
     // objectName suffixes ("volume", "wifi", ...) of buttons to leave out.
     property var hidden: []
     // Connected Bluetooth devices: the emptiest battery shows as a badge on the Bluetooth button.
@@ -15,9 +25,15 @@ Row {
     readonly property var btSummary: L.bluetoothSummary(devices)
     // A tab the panel should switch to (the volume button opens the mixer).
     signal tabRequested(string tab)
+    // The Wi-Fi password field asks for keys while it is shown, and keeps the island open while focused.
+    readonly property bool wantsKeyboard: (wifiPopup && wifiPopup.wantsKeyboard) || (btPopup && btPopup.wantsKeyboard) || false
+    readonly property bool typing: (wifiPopup && wifiPopup.typing) || (btPopup && btPopup.typing) || false
+    // Bottom of whichever quick popup is open, relative to this row, so the panel can make room for it.
+    readonly property real popupBottom: Math.max(wifiPopup.opened ? wifiPopup.y + wifiPopup.height : 0,
+                                                 btPopup.opened ? btPopup.y + btPopup.height : 0)
 
     Rectangle {
-        visible: SystemStatus.battery >= 0 && !quick.hidden.includes("battery")
+        visible: quick.status.battery >= 0 && !quick.hidden.includes("battery")
         anchors.verticalCenter: parent.verticalCenter
         width: battRow.implicitWidth + 24
         height: 30
@@ -32,14 +48,14 @@ Row {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 16
                 height: 16
-                readonly property int level: Math.round(SystemStatus.battery / 20) * 20
-                source: "battery-" + String(level).padStart(3, "0") + (SystemStatus.charging ? "-charging" : "")
+                readonly property int level: Math.round(quick.status.battery / 20) * 20
+                source: "battery-" + String(level).padStart(3, "0") + (quick.status.charging ? "-charging" : "")
                 color: palette.windowText
                 isMask: true
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: SystemStatus.battery + "%"
+                text: quick.status.battery + "%"
                 color: palette.windowText
                 font.pixelSize: 12
             }
@@ -48,16 +64,16 @@ Row {
 
     QuickButton {
         objectName: "qb-volume"
-        label: "Sound mixer · " + (SystemStatus.muted ? "muted" : SystemStatus.volume + "%") + " (scroll to change, right-click to " + (SystemStatus.muted ? "unmute" : "mute") + ")"
-        iconName: SystemStatus.muted ? "audio-volume-muted" : "audio-volume-high"
+        label: "Sound mixer · " + (quick.status.muted ? "muted" : quick.status.volume + "%") + " (scroll to change, right-click to " + (quick.status.muted ? "unmute" : "mute") + ")"
+        iconName: quick.status.muted ? "audio-volume-muted" : "audio-volume-high"
         onClicked: quick.tabRequested("mixer")
-        onRightClicked: SystemStatus.toggleMute()
+        onRightClicked: quick.status.toggleMute()
         property int wheelAccum: 0
         onScrolled: delta => {
             const r = L.wheelSteps(wheelAccum, delta)
             wheelAccum = r.accum
             if (r.steps !== 0)
-                SystemStatus.changeVolume(r.steps * 5)
+                quick.status.changeVolume(r.steps * 5)
             levelTimer.restart()
         }
         // While scrolling, the level shows in a bubble: a tooltip hides as soon as the wheel turns.
@@ -88,7 +104,7 @@ Row {
                     radius: 2
                     color: palette.button
                     Rectangle {
-                        width: SystemStatus.muted ? 0 : parent.width * Math.min(100, SystemStatus.volume) / 100
+                        width: quick.status.muted ? 0 : parent.width * Math.min(100, quick.status.volume) / 100
                         height: parent.height
                         radius: parent.radius
                         color: palette.accent
@@ -97,7 +113,7 @@ Row {
                 Text {
                     objectName: "volumeBubbleText"
                     anchors.verticalCenter: parent.verticalCenter
-                    text: SystemStatus.muted ? "Muted" : SystemStatus.volume + "%"
+                    text: quick.status.muted ? "Muted" : quick.status.volume + "%"
                     color: palette.windowText
                     font.pixelSize: 11
                     font.weight: Font.DemiBold
@@ -108,52 +124,62 @@ Row {
     }
     QuickButton {
         objectName: "qb-wifi"
-        label: "Wi-Fi"
-        on: SystemStatus.wifi
-        iconName: SystemStatus.wifi ? "network-wireless" : "network-wireless-disconnected"
-        onClicked: SystemStatus.setWifi(!SystemStatus.wifi)
+        label: "Wi-Fi · " + (quick.status.wifi ? "on" : "off") + " (click for networks, right-click to turn " + (quick.status.wifi ? "off" : "on") + ")"
+        on: quick.status.wifi
+        iconName: quick.status.wifi ? "network-wireless" : "network-wireless-disconnected"
+        onClicked: wifiPopup.open()
+        onRightClicked: quick.status.setWifi(!quick.status.wifi)
+        WifiPopup {
+            id: wifiPopup
+            objectName: "wifiPopup"
+            backend: quick.wifi
+            y: parent.height + 8
+            x: parent.width - width
+            onPowerRequested: on => quick.status.setWifi(on)
+        }
     }
     QuickButton {
         objectName: "qb-bluetooth"
-        label: quick.btSummary.label + " (right-click for connected devices)"
+        label: quick.btSummary.label + " (click for devices, right-click to turn " + (quick.status.bluetooth ? "off" : "on") + ")"
         badge: quick.btSummary.badge
-        onRightClicked: btPopup.open()
+        on: quick.status.bluetooth
+        iconName: "network-bluetooth-activated"
+        onClicked: btPopup.open()
+        onRightClicked: quick.status.setBluetooth(!quick.status.bluetooth)
         BluetoothDevices {
             id: btPopup
             objectName: "btPopup"
-            devices: quick.devices
+            backend: quick.bluetooth
             y: parent.height + 8
             x: parent.width - width
+            onPowerRequested: on => quick.status.setBluetooth(on)
         }
-        on: SystemStatus.bluetooth
-        iconName: "network-bluetooth-activated"
-        onClicked: SystemStatus.setBluetooth(!SystemStatus.bluetooth)
     }
     QuickButton {
         objectName: "qb-dnd"
         label: "Do not disturb"
-        on: SystemStatus.dnd
+        on: quick.status.dnd
         iconName: "notifications-disabled"
-        onClicked: SystemStatus.setDnd(!SystemStatus.dnd)
+        onClicked: quick.status.setDnd(!quick.status.dnd)
     }
     QuickButton {
         objectName: "qb-awake"
         label: "Keep screen awake"
-        on: SystemStatus.keepAwake
+        on: quick.status.keepAwake
         iconName: "system-suspend-inhibited"
-        onClicked: SystemStatus.setKeepAwake(!SystemStatus.keepAwake)
+        onClicked: quick.status.setKeepAwake(!quick.status.keepAwake)
     }
     QuickButton {
         objectName: "qb-screenshot"
         label: "Screenshot"
         iconName: "camera-photo-symbolic"
-        onClicked: SystemStatus.screenshot()
+        onClicked: quick.status.screenshot()
     }
     QuickButton {
         objectName: "qb-lock"
         label: "Lock screen"
         iconName: "system-lock-screen-symbolic"
-        onClicked: SystemStatus.lock()
+        onClicked: quick.status.lock()
     }
 
     component QuickButton: Rectangle {

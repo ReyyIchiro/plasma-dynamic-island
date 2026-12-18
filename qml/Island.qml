@@ -139,6 +139,10 @@ Item {
     property var updatePackages: []
     // Connected Bluetooth devices (BluetoothWatcher.devices).
     property var btDevices: []
+    // SystemStatus and the Wi-Fi/Bluetooth backends for the quick buttons.
+    property var status: null
+    property var wifiNetworks: null
+    property var bluetoothWatcher: null
     signal upgradeRequested()
     // A file URL, or "builtin:<name>" for one of IdleArt's animations.
     property string idleAnimation: "builtin:aurora"
@@ -308,7 +312,7 @@ Item {
         // 14 + 18: panelLoader's top and bottom margins.
         tour: { w: 420, h: 116, r: 26 },
         menu: { w: 290, h: 16 + menuRows.length * 36, r: 22 },
-        open: { w: 860, h: panelLoader.item && panelLoader.item.fitHeight > 0 ? panelLoader.item.fitHeight + 14 + 18 : 420, r: 30 }
+        open: { w: 860, h: Math.max(panelLoader.item && panelLoader.item.fitHeight > 0 ? panelLoader.item.fitHeight : 388, panelLoader.item ? panelLoader.item.quickPopupNeed : 0) + 14 + 18, r: 30 }
     })
     // Behind a full-screen app the pill folds into a sliver at the top edge; an alert grows out of it.
     property bool coveredByFullScreen: false
@@ -1450,6 +1454,9 @@ Item {
             todos: island.todos
             updatePackages: island.updatePackages
             btDevices: island.btDevices
+            status: island.status
+            wifiNetworks: island.wifiNetworks
+            bluetoothWatcher: island.bluetoothWatcher
             onUpgradeRequested: {
                 island.open = false
                 island.upgradeRequested()

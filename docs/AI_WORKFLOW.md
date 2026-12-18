@@ -108,7 +108,7 @@ git remote -v
      ctest --test-dir build --output-on-failure
    ```
 
-   Target acuan: **15/15 lulus** (1 test QML yang menjalankan 22 file `tests/tst_*.qml` + 14 test
+   Target acuan: **16/16 lulus** (1 test QML yang menjalankan 24 file `tests/tst_*.qml` + 15 test
    C++). Jangan menurunkan cakupan test atau membuat test lulus semu.
 
 7. **Dokumentasi**: perbarui `docs/CHANGELOG.md` (wajib) dan dokumen terkait sesuai matriks di

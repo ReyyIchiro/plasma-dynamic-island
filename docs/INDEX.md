@@ -53,7 +53,7 @@ Jika suatu fakta berubah di lebih dari satu dokumen, perbarui semuanya dalam com
 - **Riset dulu** (docs + source + header/dokumentasi resmi/Context7 + introspeksi runtime),
   baru edit. Jangan berasumsi soal API library/Plasma.
 - Test offscreen: `systemd-run --user --wait --pipe --collect -q -p WorkingDirectory=<repo> ctest --test-dir build --output-on-failure`
-  (target 15/15 lulus). Jangan pakai layar/pointer/keyboard asli.
+  (target 16/16 lulus). Jangan pakai layar/pointer/keyboard asli.
 - Install/restart hanya dengan stop normal:
   `systemctl --user stop 'app-dynamic\x2disland@autostart.service'`,
   `cmake --install build`, lalu start lagi. Jangan `kill -9`.

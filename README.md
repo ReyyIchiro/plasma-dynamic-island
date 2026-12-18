@@ -53,8 +53,14 @@ Only the repository name differs (`plasma-dynamic-island`); the installed app is
   alert. It follows the same alert and full-screen preferences as volume/brightness; turning the
   **Show → Volume, brightness and power profile** category off disables the mirrored alert.
   Direct `powerprofilesctl set ...` changes do not request an OSD and are not mirrored.
-- **Tests and contributor docs:** 15 CTest targets (one offscreen QML suite covering 22 QML test
-  files, plus 14 C++ tests) and maintainer/AI guides in [`AGENTS.md`](AGENTS.md) and
+- **Wi-Fi and Bluetooth lists:** left-clicking the **Wi-Fi** or **Bluetooth** quick button opens a
+  device-style popup in the island; right-clicking either button still toggles its radio. The
+  Wi-Fi list supports scanning, joining networks (with an inline password prompt for new or
+  re-entered credentials), disconnecting, and switching the radio off or on. The Bluetooth list
+  shows connected, paired, and discovered devices with connect, disconnect, and pair actions.
+  Live updates, scanning, and discovery run only while the relevant popup is open.
+- **Tests and contributor docs:** 16 CTest targets (one offscreen QML suite covering 24 QML test
+  files, plus 15 C++ tests) and maintainer/AI guides in [`AGENTS.md`](AGENTS.md) and
   [`docs/`](docs/INDEX.md).
 
 ## Requirements
@@ -224,7 +230,11 @@ VPN and system-health alerts are not gated by that section.
 The panel can show buttons for **Battery**, **Volume**, **Wi-Fi**, **Bluetooth** (with a badge for a
 connected device's battery), **Do Not Disturb**, **Keep screen awake**, **Screenshot** and **Lock**.
 Choose which are visible in **Settings → Quick buttons**. They use `wpctl`, `nmcli`,
-`bluetoothctl`, `spectacle` and `loginctl`.
+`bluetoothctl`, `spectacle` and `loginctl`. Left-click **Wi-Fi** or **Bluetooth** to open its
+device list inside the island; right-click either button to turn its radio on or off. The popups
+also include scan/refresh and radio controls. Wi-Fi networks can be joined with an inline password
+prompt, disconnected or ignored by connecting elsewhere; Bluetooth entries show connected, paired
+or available state and offer Pair, Connect or Disconnect as appropriate.
 
 ### Appearance
 
@@ -318,6 +328,14 @@ Weather lookups run to fill the weather card; other network-backed alerts and lo
 individual switches in Settings. Features such as lyrics, cover lookup, earthquakes, internet
 checking, calendar feeds and prayer times can be turned off independently. No network listener is
 opened by the island.
+
+Wi-Fi listing and connection management talk directly to NetworkManager over the system D-Bus
+bus; the island does not run a shell or pass Wi-Fi passwords to command-line tools. A password
+entered in the popup is sent only to NetworkManager as a D-Bus secret, is never written to the
+island's own config or logs, and is cleared from the popup when it is submitted, cancelled or
+closed. Saved Wi-Fi profiles themselves belong to NetworkManager. Bluetooth listing uses BlueZ
+over D-Bus; pairing runs `bluetoothctl` directly with a validated device address and no shell.
+Scanning and Bluetooth discovery are active only while their popup is open.
 
 ## Where things are stored
 

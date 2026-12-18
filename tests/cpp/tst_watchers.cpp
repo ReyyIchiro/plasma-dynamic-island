@@ -351,6 +351,126 @@ private Q_SLOTS:
         QCOMPARE(BluetoothWatcher::describe({{QStringLiteral("Name"), QStringLiteral("Mouse")}}, {}, false).value(QStringLiteral("battery")).toInt(), -1);
     }
 
+    void bluetoothDeviceList()
+    {
+        BluezObjects objects;
+        BluezInterfaces speaker;
+        speaker.insert(QStringLiteral("org.bluez.Device1"), {{QStringLiteral("Alias"), QStringLiteral("Speaker")},
+                                                             {QStringLiteral("Address"), QStringLiteral("AA:BB:CC:DD:EE:01")},
+                                                             {QStringLiteral("Icon"), QStringLiteral("audio-card")},
+                                                             {QStringLiteral("Connected"), true},
+                                                             {QStringLiteral("Paired"), true}});
+        speaker.insert(QStringLiteral("org.bluez.Battery1"), {{QStringLiteral("Percentage"), 55}});
+        objects.insert(QDBusObjectPath(QStringLiteral("/org/bluez/hci0/dev_1")), speaker);
+
+        BluezInterfaces mouse;
+        mouse.insert(QStringLiteral("org.bluez.Device1"), {{QStringLiteral("Alias"), QStringLiteral("Mouse")},
+                                                           {QStringLiteral("Address"), QStringLiteral("AA:BB:CC:DD:EE:02")},
+                                                           {QStringLiteral("Paired"), true},
+                                                           {QStringLiteral("Connected"), false}});
+        objects.insert(QDBusObjectPath(QStringLiteral("/org/bluez/hci0/dev_2")), mouse);
+
+        BluezInterfaces keyboard;
+        keyboard.insert(QStringLiteral("org.bluez.Device1"), {{QStringLiteral("Alias"), QStringLiteral("Keyboard")},
+                                                              {QStringLiteral("Address"), QStringLiteral("AA:BB:CC:DD:EE:03")},
+                                                              {QStringLiteral("Trusted"), true}});
+        objects.insert(QDBusObjectPath(QStringLiteral("/org/bluez/hci0/dev_3")), keyboard);
+
+        BluezInterfaces phone;
+        phone.insert(QStringLiteral("org.bluez.Device1"), {{QStringLiteral("Name"), QStringLiteral("Phone")},
+                                                           {QStringLiteral("Address"), QStringLiteral("AA:BB:CC:DD:EE:04")},
+                                                           {QStringLiteral("RSSI"), -60}});
+        objects.insert(QDBusObjectPath(QStringLiteral("/org/bluez/hci0/dev_4")), phone);
+
+        BluezInterfaces watch;
+        watch.insert(QStringLiteral("org.bluez.Device1"), {{QStringLiteral("Alias"), QStringLiteral("Watch")},
+                                                           {QStringLiteral("Address"), QStringLiteral("AA:BB:CC:DD:EE:05")},
+                                                           {QStringLiteral("RSSI"), -70}});
+        objects.insert(QDBusObjectPath(QStringLiteral("/org/bluez/hci0/dev_5")), watch);
+
+        BluezInterfaces oldPhone;
+        oldPhone.insert(QStringLiteral("org.bluez.Device1"), {{QStringLiteral("Alias"), QStringLiteral("Old Phone")},
+                                                              {QStringLiteral("Address"), QStringLiteral("AA:BB:CC:DD:EE:06")}});
+        objects.insert(QDBusObjectPath(QStringLiteral("/org/bluez/hci0/dev_6")), oldPhone);
+
+        BluezInterfaces unnamed;
+        unnamed.insert(QStringLiteral("org.bluez.Device1"), {{QStringLiteral("Address"), QStringLiteral("AA:BB:CC:DD:EE:07")}});
+        objects.insert(QDBusObjectPath(QStringLiteral("/org/bluez/hci0/dev_7")), unnamed);
+
+        BluezInterfaces addressOnly;
+        addressOnly.insert(QStringLiteral("org.bluez.Device1"), {{QStringLiteral("Address"), QStringLiteral("11:22:33:44:55:66")},
+                                                                 {QStringLiteral("Paired"), true}});
+        objects.insert(QDBusObjectPath(QStringLiteral("/org/bluez/hci0/dev_8")), addressOnly);
+
+        BluezInterfaces adapter;
+        adapter.insert(QStringLiteral("org.bluez.Adapter1"), {{QStringLiteral("Powered"), true}});
+        objects.insert(QDBusObjectPath(QStringLiteral("/org/bluez/hci0")), adapter);
+
+        const QVariantList list = BluetoothWatcher::deviceList(objects, true);
+        // Connected, then paired/bonded/trusted by name, then discovered by signal; unknown names
+        // fall back to the address and unpaired nameless entries are left out.
+        QCOMPARE(list.size(), 7);
+        QCOMPARE(list.at(0).toMap().value(QStringLiteral("name")).toString(), QStringLiteral("Speaker"));
+        QVERIFY(list.at(0).toMap().value(QStringLiteral("connected")).toBool());
+        QCOMPARE(list.at(0).toMap().value(QStringLiteral("battery")).toInt(), 55);
+        QCOMPARE(list.at(0).toMap().value(QStringLiteral("path")).toString(), QStringLiteral("/org/bluez/hci0/dev_1"));
+        QVERIFY(!list.at(0).toMap().value(QStringLiteral("hasRssi")).toBool());
+
+        QCOMPARE(list.at(1).toMap().value(QStringLiteral("name")).toString(), QStringLiteral("11:22:33:44:55:66"));
+        QVERIFY(!list.at(1).toMap().value(QStringLiteral("connected")).toBool());
+        QVERIFY(list.at(1).toMap().value(QStringLiteral("paired")).toBool());
+        QCOMPARE(list.at(1).toMap().value(QStringLiteral("battery")).toInt(), -1);
+        QCOMPARE(list.at(2).toMap().value(QStringLiteral("name")).toString(), QStringLiteral("Keyboard"));
+        QVERIFY(list.at(2).toMap().value(QStringLiteral("trusted")).toBool());
+        QCOMPARE(list.at(3).toMap().value(QStringLiteral("name")).toString(), QStringLiteral("Mouse"));
+        QVERIFY(list.at(3).toMap().value(QStringLiteral("paired")).toBool());
+        QCOMPARE(list.at(4).toMap().value(QStringLiteral("name")).toString(), QStringLiteral("Phone"));
+        QVERIFY(list.at(4).toMap().value(QStringLiteral("hasRssi")).toBool());
+        QCOMPARE(list.at(4).toMap().value(QStringLiteral("rssi")).toInt(), -60);
+        QCOMPARE(list.at(5).toMap().value(QStringLiteral("name")).toString(), QStringLiteral("Watch"));
+        QCOMPARE(list.at(5).toMap().value(QStringLiteral("rssi")).toInt(), -70);
+        QCOMPARE(list.at(6).toMap().value(QStringLiteral("name")).toString(), QStringLiteral("Old Phone"));
+        QVERIFY(!list.at(6).toMap().value(QStringLiteral("hasRssi")).toBool());
+
+        // Unpaired, discovered devices disappear once the adapter is off.
+        const QVariantList offList = BluetoothWatcher::deviceList(objects, false);
+        QCOMPARE(offList.size(), 4);
+        for (const QVariant &entry : offList) {
+            const QVariantMap map = entry.toMap();
+            const QString name = map.value(QStringLiteral("name")).toString();
+            QVERIFY(name != QStringLiteral("Phone"));
+            QVERIFY(name != QStringLiteral("Watch"));
+            QVERIFY(name != QStringLiteral("Old Phone"));
+        }
+    }
+
+    void bluetoothAddressAndErrorDescriptions()
+    {
+        QVERIFY(BluetoothWatcher::validAddress(QStringLiteral("AA:BB:CC:DD:EE:FF")));
+        QVERIFY(BluetoothWatcher::validAddress(QStringLiteral("aa:bb:cc:dd:ee:ff")));
+        QVERIFY(!BluetoothWatcher::validAddress(QStringLiteral("AA:BB:CC:DD:EE")));
+        QVERIFY(!BluetoothWatcher::validAddress(QStringLiteral("AA:BB:CC:DD:EE:FF:00")));
+        QVERIFY(!BluetoothWatcher::validAddress(QStringLiteral("AA-BB-CC-DD-EE-FF")));
+        QVERIFY(!BluetoothWatcher::validAddress(QStringLiteral("GG:BB:CC:DD:EE:FF")));
+        QVERIFY(!BluetoothWatcher::validAddress(QStringLiteral("00:11:22:33:44:55;rm")));
+        QVERIFY(!BluetoothWatcher::validAddress(QString()));
+
+        QCOMPARE(BluetoothWatcher::describeError(QStringLiteral("org.bluez.Error.NotReady")), QStringLiteral("Bluetooth is turned off"));
+        QCOMPARE(BluetoothWatcher::describeError(QStringLiteral("org.bluez.Error.DoesNotExist")), QStringLiteral("That device isn't available"));
+        QCOMPARE(BluetoothWatcher::describeError(QStringLiteral("org.bluez.Error.AlreadyConnected")), QStringLiteral("Already connected"));
+        QCOMPARE(BluetoothWatcher::describeError(QStringLiteral("org.bluez.Error.NotConnected")), QStringLiteral("Not connected"));
+        QCOMPARE(BluetoothWatcher::describeError(QStringLiteral("org.bluez.Error.InProgress")), QStringLiteral("Bluetooth is busy; try again"));
+        QCOMPARE(BluetoothWatcher::describeError(QStringLiteral("org.bluez.Error.AuthenticationRejected")), QStringLiteral("Pairing failed; check the device"));
+        QCOMPARE(BluetoothWatcher::describeError(QStringLiteral("org.bluez.Error.ConnectionAttemptFailed")), QStringLiteral("Could not connect to the device"));
+        QCOMPARE(BluetoothWatcher::describeError(QStringLiteral("org.bluez.Error.PageTimedOut")), QStringLiteral("Could not connect to the device"));
+        QCOMPARE(BluetoothWatcher::describeError(QStringLiteral("org.bluez.Error.NotAuthorized")), QStringLiteral("Not allowed to control Bluetooth"));
+        QCOMPARE(BluetoothWatcher::describeError(QStringLiteral("org.freedesktop.DBus.Error.ServiceUnknown")), QStringLiteral("Bluetooth isn't available"));
+        QCOMPARE(BluetoothWatcher::describeError(QStringLiteral("org.bluez.Error.Failed")), QStringLiteral("Bluetooth refused the request"));
+        QCOMPARE(BluetoothWatcher::describeError(QString(), QString()), QStringLiteral("Bluetooth didn't answer"));
+        QCOMPARE(BluetoothWatcher::describeError(QString(), QStringLiteral("  Something went wrong  ")), QStringLiteral("Something went wrong"));
+        QCOMPARE(BluetoothWatcher::describeError(QStringLiteral("org.example.Weird"), QStringLiteral("Odd reply")), QStringLiteral("Odd reply"));
+    }
+
     void testPlasmaSettings()
     {
         QTemporaryDir dir;

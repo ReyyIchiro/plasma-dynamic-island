@@ -105,6 +105,10 @@ Window {
         }
     }
 
+    WifiNetworks {
+        id: wifiNetworks
+    }
+
     // Plasma's power-profile OSD (Meta+B and the battery applet) is hidden while the island owns
     // the OSD box. Mirror the request here instead, in the same compact style as volume.
     PowerProfileWatcher {
@@ -645,6 +649,9 @@ Window {
         updates: updatesWatcher.count
         updatePackages: updatesWatcher.packages
         btDevices: btWatcher.devices
+        status: SystemStatus
+        wifiNetworks: wifiNetworks
+        bluetoothWatcher: btWatcher
         onUpgradeRequested: updatesWatcher.upgrade()
         idleAnimation: prefs.idle.animation || "builtin:aurora"
         animateOnHoverOnly: prefs.idle.animateOnHoverOnly

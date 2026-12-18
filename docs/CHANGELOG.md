@@ -24,6 +24,38 @@ Log perubahan fork pribadi `ReyyIchiro/plasma-dynamic-island` (di atas upstream
 
 ---
 
+## 2026-12-18 — feat: add Wi-Fi and Bluetooth device lists to quick buttons
+
+- **Perubahan:** klik kiri tombol cepat Wi-Fi/Bluetooth sekarang membuka popup daftar perangkat
+  bergaya island; klik kanan tetap menyalakan/mematikan radio. `src/wifinetworks.{h,cpp}` baru
+  memakai D-Bus sistem NetworkManager langsung (daftar jaringan, scan hanya saat popup terbuka,
+  connect/disconnect, profil tersimpan, radio, helper keamanan/error) tanpa `nmcli` dan tanpa
+  password di argumen proses. `BluetoothWatcher` diperluas dengan `allDevices`
+  (connected/paired/discovered + battery/RSSI), status adapter, discovery hanya saat popup aktif
+  (timer 15 detik), power/scan, connect/disconnect via D-Bus BlueZ, pairing
+  `bluetoothctl --agent NoInputNoOutput --timeout 25 pair <MAC>` dengan MAC tervalidasi.
+  `qml/WifiPopup.qml` dan `qml/BluetoothDevices.qml` menampilkan daftar, kontrol radio/refresh,
+  aksi, error terbatas 4 baris, list maks 220 px, dan prompt password Wi-Fi yang meminta keyboard
+  Island lalu dibuang saat ditutup. Wiring `QuickButtons`/`HomePanel`/`Island`/`Main.qml` membuat
+  tinggi panel mengikuti popup di tab mana pun tanpa keluar kanvas `900×460`.
+- **Alasan/dampak:** pengguna dapat memilih jaringan dan perangkat Bluetooth langsung dari island
+  dengan alur yang konsisten; data D-Bus hanya disubscribe/di-scan saat popup terlihat sehingga
+  tetap event-driven dan hemat. Password hanya dikirim ke NetworkManager lewat secret D-Bus.
+- **Dokumen diperbarui:** `docs/ARCHITECTURE.md`, `FORK.md`, `README.md`, `AGENTS.md`,
+  `docs/INDEX.md`, `docs/AI_WORKFLOW.md`, `docs/CHANGELOG.md`.
+- **Verifikasi:** `cmake --build build -j"$(nproc)"` sukses; QML offscreen `tst_island` 141/141
+  (termasuk tinggi popup quick dalam kanvas), `tst_wifipopup` 9/9, `tst_quickbuttons` 6/6,
+  `tst_btdevices` 10/10 (termasuk init/cleanup); `tst_wifinetworks` lulus via
+  `dbus-run-session`; CTest penuh lewat `systemd-run --user ... ctest --test-dir build
+  --output-on-failure` **16/16 passed** (qml 78.9 dtk, total 81.4 dtk). Install/restart normal:
+  stop unit autostart, `cmake --install build`, start lagi; service `active/running`, journal
+  tanpa warning, D-Bus `io.github.alnyz.DynamicIsland` dimiliki proses baru, `plasmarc [OSD]
+  Enabled=false`, `plasma-state.json` mode `600`. Batasan hardware: tidak ada adapter Wi-Fi
+  (`wlan0`) dan adapter Bluetooth biasanya powered off, jadi scan/connect/pair live tidak diuji
+  di perangkat nyata.
+
+---
+
 ## 2026-12-18 — docs: rewrite README for the fork and add fork copyright notice
 
 - **Perubahan:** `README.md` ditulis ulang sebagai dokumentasi pengguna fork

@@ -90,6 +90,10 @@ Item {
     property var todos: null
     property var updatePackages: []
     property var btDevices: []
+    // SystemStatus and the Wi-Fi/Bluetooth backends for the quick buttons, null in tests.
+    property var status: null
+    property var wifiNetworks: null
+    property var bluetoothWatcher: null
     signal upgradeRequested()
     property var shelf: []
     property bool showJoin: true
@@ -143,10 +147,17 @@ Item {
     // The tabs the keyboard steps through, in order (the ⋯ menu isn't one).
     readonly property var tabKeys: tabList.filter(t => !t.divider && t.key !== "more").map(t => t.key)
     readonly property bool wantsKeyboard: tab === "clipboard" || tab === "notes" || tab === "todo"
+                                          || (quickSlot.item !== null && quickSlot.item.wantsKeyboard)
     // Home is shorter than the other tabs; the island shrinks to it. 0 means use the full height.
-    readonly property real fitHeight: tab === "home" ? tabContent.y + homeTab.implicitHeight : 0
+    // An open quick popup needs room for its list, so the panel grows to fit it.
+    readonly property real quickPopupNeed: {
+        const q = quickSlot.item
+        return q !== null && q.popupBottom > 0 ? quickSlot.y + q.popupBottom + 6 : 0
+    }
+    readonly property real fitHeight: tab === "home" ? Math.max(tabContent.y + homeTab.implicitHeight, quickPopupNeed) : 0
     readonly property bool typing: (clipboardTab.item && clipboardTab.item.typing) || (notesTab.item && notesTab.item.typing)
-                                   || (todoTab.item && todoTab.item.typing) || false
+                                   || (todoTab.item && todoTab.item.typing)
+                                   || (quickSlot.item !== null && quickSlot.item.typing) || false
 
     // "Deleted · Undo" for a few seconds after removing a note, clipboard item or task.
     // undo() puts it back; expire(), if given, runs once undo is no longer offered.
@@ -350,6 +361,24 @@ Item {
         target: quickSlot.item
         property: "devices"
         value: panel.btDevices
+        when: quickSlot.item !== null
+    }
+    Binding {
+        target: quickSlot.item
+        property: "status"
+        value: panel.status
+        when: quickSlot.item !== null && panel.status !== null
+    }
+    Binding {
+        target: quickSlot.item
+        property: "wifi"
+        value: panel.wifiNetworks
+        when: quickSlot.item !== null
+    }
+    Binding {
+        target: quickSlot.item
+        property: "bluetooth"
+        value: panel.bluetoothWatcher
         when: quickSlot.item !== null
     }
 

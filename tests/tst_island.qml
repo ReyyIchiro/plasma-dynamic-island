@@ -62,6 +62,47 @@ Item {
         Island { x: 100; y: 20; systemControls: false }
     }
 
+    Component {
+        id: fakeWifiComp
+        QtObject {
+            property bool enabled: true
+            property bool available: true
+            property bool scanning: false
+            property bool busy: false
+            property string busySsid: ""
+            property string error: ""
+            property var networks: []
+            function clearError() { error = "" }
+            function setActive(on) {}
+            function refresh() {}
+            function startScan() {}
+            function connectNetwork(ssid, path, password) {}
+            function disconnectNetwork() {}
+        }
+    }
+
+    Component {
+        id: fakeBtComp
+        QtObject {
+            property bool present: true
+            property bool powered: true
+            property bool discovering: false
+            property bool busy: false
+            property string busyPath: ""
+            property string error: ""
+            property var allDevices: []
+            function clearError() { error = "" }
+            function setActive(on) {}
+            function refresh() {}
+            function startDiscovery() {}
+            function stopDiscovery() {}
+            function setPowered(on) {}
+            function connectDevice(path) {}
+            function disconnectDevice(path) {}
+            function deviceList() {}
+        }
+    }
+
     TestCase {
         name: "Island"
         when: windowShown
@@ -1325,6 +1366,73 @@ Item {
             tryCompare(island, "mode", "open")
             island.player = null
             compare(island.mode, "open")
+        }
+
+        function test_quick_popup_grows_non_home_tab() {
+            const wifi = createTemporaryObject(fakeWifiComp, stage)
+            wifi.networks = [1, 2, 3, 4, 5, 6].map(i => ({
+                ssid: "Network " + i, path: "/ap/" + i, devicePath: "/dev/1", strength: 60,
+                security: "WPA2", secured: true, needsPassword: true, enterprise: false,
+                saved: false, savedPath: "", connected: false
+            }))
+            const { island } = make(null)
+            island.systemControls = true
+            island.wifiNetworks = wifi
+            mouseMove(island, 10, 10)
+            mouseClick(island, 10, 10)
+            tryCompare(island, "mode", "open")
+            mouseClick(findChild(island, "tab-music"))
+            tryCompare(island, "height", 420)
+            const panel = findChild(island, "homePanel")
+            const button = findChild(island, "qb-wifi")
+            verify(button !== null)
+            mouseClick(button, 15, 15)
+            const popup = findChild(island, "wifiPopup")
+            tryCompare(popup, "opened", true)
+            wifi.error = "NetworkManager could not connect: " + "wifi-error-detail ".repeat(100)
+            tryVerify(() => panel.quickPopupNeed > 388)
+            tryVerify(() => Math.abs(island.height - (panel.quickPopupNeed + 14 + 18)) < 1)
+            // The 900x460 root canvas leaves 454 px below the pill.
+            verify(island.height <= 454)
+            const quickSlot = findChild(island, "quickSlot")
+            verify(quickSlot !== null && quickSlot.item !== null)
+            verify(quickSlot.y + quickSlot.item.popupBottom <= panel.height)
+            popup.close()
+            tryCompare(popup, "opened", false)
+            tryCompare(island, "height", 420)
+        }
+
+        function test_quick_popup_stays_in_canvas_with_long_errors() {
+            const bt = createTemporaryObject(fakeBtComp, stage)
+            bt.allDevices = [1, 2, 3, 4, 5, 6].map(i => ({
+                path: "/dev/bt/" + i, name: "Device " + i, address: "AA:BB:CC:DD:EE:0" + i,
+                icon: "audio-headset", connected: false, paired: true, bonded: true, trusted: true,
+                battery: i === 1 ? 12 : -1, rssi: 0, hasRssi: false
+            }))
+            const { island } = make(null)
+            island.systemControls = true
+            island.bluetoothWatcher = bt
+            mouseMove(island, 10, 10)
+            mouseClick(island, 10, 10)
+            tryCompare(island, "mode", "open")
+            const button = findChild(island, "qb-bluetooth")
+            verify(button !== null)
+            mouseClick(button, 15, 15)
+            const popup = findChild(island, "btPopup")
+            tryCompare(popup, "opened", true)
+            bt.error = "Bluetooth could not connect: " + "adapter-error-detail ".repeat(100)
+            bt.powered = false
+            tryVerify(() => popup.backend.error !== "")
+            const panel = findChild(island, "homePanel")
+            tryVerify(() => panel.quickPopupNeed > 388)
+            tryVerify(() => Math.abs(island.height - (panel.quickPopupNeed + 14 + 18)) < 1)
+            // The 900x460 root canvas leaves 454 px below the pill; the capped error keeps the popup inside it.
+            verify(island.height <= 454)
+            const quickSlot = findChild(island, "quickSlot")
+            verify(quickSlot !== null && quickSlot.item !== null)
+            verify(quickSlot.y + quickSlot.item.popupBottom <= panel.height)
+            popup.close()
+            tryCompare(popup, "opened", false)
         }
 
         function test_home_tab_fits_its_content() {

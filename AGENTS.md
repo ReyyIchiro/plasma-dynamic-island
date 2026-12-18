@@ -236,7 +236,7 @@ Sebuah perubahan belum selesai sampai seluruh poin yang relevan terpenuhi:
       read-only jika monitor, tidak ada kebocoran data/secret.
 - [ ] Performa: event-driven, timer berhenti saat tidak perlu, bounded, tidak memblokir UI,
       tidak menambah repaint/network tanpa alasan; sudah diukur bila relevan.
-- [ ] Test baru/update ada, termasuk regresi; test lama tetap lulus 15/15.
+- [ ] Test baru/update ada, termasuk regresi; test lama tetap lulus 16/16.
 - [ ] Build bersih dan binary terinstall jika perubahan runtime.
 - [ ] Verifikasi live (stop/install/start, service active, journal bersih, D-Bus sehat,
       `plasmarc [OSD] Enabled=false`, state Plasma `0600`) bila relevan.

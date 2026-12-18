@@ -18,8 +18,8 @@ saat ini. Tujuannya agar AI agent memahami alur sebelum mengubah apa pun. Aturan
   - data: `~/.local/share/dynamic-island/`
   - autostart/desktop entry: `dynamic-island.desktop`
 - Tujuan fork: hardening lokal (single instance, snapshot/restore Plasma aman, permission privat,
-  autostart aman, layar primer eksplisit, alert power profile) sambil tetap mudah sinkron dengan
-  upstream.
+  autostart aman, layar primer eksplisit, alert power profile, daftar perangkat Wi-Fi/Bluetooth
+  dari tombol cepat) sambil tetap mudah sinkron dengan upstream.
 - Perubahan yang menyentuh identitas/API Plasma harus diisolasi dan punya fallback agar tidak
   menjatuhkan seluruh island jika Plasma berubah.
 
@@ -64,7 +64,8 @@ saat ini. Tujuannya agar AI agent memahami alur sebelum mengubah apa pun. Aturan
 | `src/soundplayer.{h,cpp}` | Singleton pemutar adzan via `pw-play`, file dicari di `dynamic-island/` pada data dir |
 | `src/mpriseeks.{h,cpp}` | Singleton penolong posisi MPRIS (`Seeked`, baca posisi player) untuk melengkapi kekurangan modul MPRIS Plasma |
 | `src/calendarsource.{h,cpp}` | Unduh iCal (async), parse di thread terpisah, ekspansi occurrence, link meeting, cache hash |
-| `src/bluetoothwatcher.{h,cpp}` | Pantau BlueZ (`GetManagedObjects`, `PropertiesChanged`): device connect/disconnect + battery |
+| `src/bluetoothwatcher.{h,cpp}` | Pantau BlueZ (`GetManagedObjects`, `PropertiesChanged`): device connect/disconnect + battery untuk alert/glance; `allDevices` untuk popup (connected/paired/discovered), adapter `present`/`powered`/`discovering`, discovery hanya saat popup aktif (timer 15 detik), `setPowered`, `connectDevice`/`disconnectDevice` lewat D-Bus `Device1`, pairing lewat `bluetoothctl --agent NoInputNoOutput --timeout 25 pair <MAC>` dengan MAC tervalidasi; `error` yang bisa ditindaklanjuti |
+| `src/wifinetworks.{h,cpp}` | `WifiNetworks`: daftar/kontrol Wi-Fi langsung lewat D-Bus sistem NetworkManager (`GetAll`, AccessPoint maks 96 path, Settings cache profil, `RequestScan` hanya aktif, `ActivateConnection`, `AddAndActivateConnection2`, `Update2`, `Disconnect`); dedup per SSID (connected dulu lalu sinyal terkuat), password hanya dikirim sebagai secret D-Bus (tidak pernah argumen proses/log), validasi WPA/WPA2/WPA3-SAE/WEP/enterprise, error mapping ramah pengguna |
 | `src/camerawatcher.{h,cpp}` | Poll `/proc` untuk app yang membuka `/dev/video*` saat `enabled` |
 | `src/capslockwatcher.{h,cpp}` | Poll LED `/sys/class/leds/*capslock`/`*numlock` tiap 250 ms saat `enabled`; emit pressed |
 | `src/updateswatcher.{h,cpp}` | Jalankan `checkupdates` tiap 30 menit saat enabled; daftar paket; `upgrade()` buka Konsole dengan paru/yay/pacman |
@@ -85,13 +86,17 @@ saat ini. Tujuannya agar AI agent memahami alur sebelum mengubah apa pun. Aturan
 
 | File | Peran |
 |---|---|
-| `qml/Main.qml` | Composition root: root `Window` transparan `900×460` sebagai kanvas; membuat semua sumber/watcher, `Prefs`, `SettingsWindow`; mendefinisikan `root.alert()`, `queueAlert()`, `urgentAlert()`, `flushAlerts()`, timer berkala, koneksi D-Bus/sistem; menaruh `Island` di layar |
-| `qml/Island.qml` | Visual utama notch/pill/panel: state `mode` (`idle`, `compact`, `peek`, `alert`, `menu`, `tour`, `open`), ukuran, animasi, event pointer/scroll/swipe, `showAlert()`, timer alert, mode `hiddenByUser`, tuck di fullscreen, indikator mic/camera/shelf, wiring sinyal ke Main |
+| `qml/Main.qml` | Composition root: root `Window` transparan `900×460` sebagai kanvas; membuat semua sumber/watcher (termasuk `WifiNetworks` dan `BluetoothWatcher`), `Prefs`, `SettingsWindow`; mendefinisikan `root.alert()`, `queueAlert()`, `urgentAlert()`, `flushAlerts()`, timer berkala, koneksi D-Bus/sistem; mem-bind `SystemStatus`/`WifiNetworks`/`BluetoothWatcher` ke `Island` |
+| `qml/Island.qml` | Visual utama notch/pill/panel: state `mode` (`idle`, `compact`, `peek`, `alert`, `menu`, `tour`, `open`), ukuran, animasi, event pointer/scroll/swipe, `showAlert()`, timer alert, mode `hiddenByUser`, tuck di fullscreen, indikator mic/camera/shelf, wiring sinyal ke Main; tinggi `open` mengikuti `HomePanel.fitHeight`/`quickPopupNeed` |
+| `qml/HomePanel.qml` | Host tab Home/Music/Timer/dll; mem-bind `status`/`wifiNetworks`/`bluetoothWatcher` ke `QuickButtons`, menghitung `quickPopupNeed`/`fitHeight`, serta meneruskan `wantsKeyboard`/`typing` dari popup |
+| `qml/QuickButtons.qml` | Tombol cepat Battery/Volume/Wi-Fi/Bluetooth/DND/Awake/Screenshot/Lock; klik kiri Wi-Fi/Bluetooth membuka popup daftar, klik kanan toggle radio lewat `SystemStatus`; `status`/backend dapat diinjeksi untuk test; mengekspos `popupBottom` agar panel memberi ruang |
+| `qml/WifiPopup.qml` | Popup daftar jaringan Wi-Fi: radio + scan/refresh di header, baris connected/saved/security/sinyal, connect/disconnect, form password inline (`TextInput` echoMode Password) yang meminta keyboard Island dan dibuang saat popup ditutup, error terbatas 4 baris, list maks 220 px |
+| `qml/BluetoothDevices.qml` | Popup daftar perangkat Bluetooth: radio + scan di header, baris connected/paired/available dengan battery/RSSI, tombol Pair/Connect/Disconnect, indikator sibuk, hint adapter mati/tidak ada, error terbatas 4 baris, list maks 220 px |
 | `qml/AlertView.qml` | Render semua jenis alert di pill tertutup: volume/brightness, profile, notifikasi, job, power/charger, privacy, event, quake, vpn, memory/heat, internet, disk, color, capslock/numlock, prayer, dll. Semua elemen penting memakai `objectName` untuk test |
 | `qml/logic.js` | Fungsi murni: ukuran alert `alertSize()`, state island `islandState()`, gating fullscreen `fullScreenAllowed()`, mapping profile `powerProfile()`, parsing/format/helpers, tema `themeColors()` dll. |
 | `qml/Prefs.qml` | Skema setting (`QtCore.Settings` di `~/.config/dynamic-island.conf`): defaults, kategori `style`, `shape`, `behaviour`, `calendar`, `weather`, `prayer`, `quickButtons`, `idle`, `show`, `history`, `fullScreen`, `tools`, `panel`; `reset()` |
 | `qml/SettingsWindow.qml` | Jendela setting (QtQuick Controls + Kirigami), pencarian setting, binding ke `Prefs`, toggle autostart, kustomisasi    |
-| Tab/komponen lain | `HomePanel.qml` (host tab), `MusicPlayer.qml`/`MusicCard.qml`/`CoverFlyer.qml`/`Bars.qml`/`Pill.qml`/`Mixer.qml`/`VolumeSlider.qml`, `TimerModel.qml`/`TimerCard.qml`/`TimerTab.qml`, `MonthCalendar.qml`/`UpNext.qml`/`PrayerCard.qml`/`PrayerSource.qml`, `WeatherSource.qml`/`WeatherCard.qml`/`weather.js`, `ClipboardTab.qml`, `NotesTab.qml`, `TodoList.qml`, `ShelfTab.qml`, `QuickLinksTab.qml`, `ColorTab.qml`, `JobsModel.qml`, `NotificationHistory.qml`/`NotificationsTab.qml`, `BluetoothDevices.qml`, `UpdatesTab.qml`, `SystemTab.qml`, `Slide.qml`/`TourCard.qml`/`PillMenu.qml`/`PeekSeekBar.qml`/`LivePosition.qml` |
+| Tab/komponen lain | `MusicPlayer.qml`/`MusicCard.qml`/`CoverFlyer.qml`/`Bars.qml`/`Pill.qml`/`Mixer.qml`/`VolumeSlider.qml`, `TimerModel.qml`/`TimerCard.qml`/`TimerTab.qml`, `MonthCalendar.qml`/`UpNext.qml`/`PrayerCard.qml`/`PrayerSource.qml`, `WeatherSource.qml`/`WeatherCard.qml`/`weather.js`, `ClipboardTab.qml`, `NotesTab.qml`, `TodoList.qml`, `ShelfTab.qml`, `QuickLinksTab.qml`, `ColorTab.qml`, `JobsModel.qml`, `NotificationHistory.qml`/`NotificationsTab.qml`, `UpdatesTab.qml`, `SystemTab.qml`, `Slide.qml`/`TourCard.qml`/`PillMenu.qml`/`PeekSeekBar.qml`/`LivePosition.qml` |
 | `qml/MprisPlayers.qml` | **Satu-satunya file** yang mengimpor `org.kde.plasma.private.mpris`; jaga isolasi ini |
 | `qml/SoundSource.qml` | Mengimpor `org.kde.plasma.private.volume` (plasma-pa/plasma-workspace) untuk output/input/app streams; monitor level hanya saat dibutuhkan |
 
@@ -102,7 +107,7 @@ saat ini. Tujuannya agar AI agent memahami alur sebelum mengubah apa pun. Aturan
 - `data/dynamic-island.desktop.in` — template desktop entry (Exec diisi CMake install full bindir).
 - `data/adzan.ogg`, `data/prayer.svg`, `shaders/*.frag` — aset resource.
 - `packaging/aur/` — packaging upstream (jangan diubah tanpa alasan).
-- `tests/` — 22 file test QML + 14 file test C++ (detail di bagian 12).
+- `tests/` — 24 file test QML + 15 file test C++ (detail di bagian 12).
 - `CMakeLists.txt` — daftar `SOURCES`, `QML_FILES`, resource KWin/shader, semua target test.
 
 ---
@@ -185,6 +190,11 @@ saat ini. Tujuannya agar AI agent memahami alur sebelum mengubah apa pun. Aturan
   - `OnDemand` saat panel butuh keyboard (mis. catatan/search);
   - `Exclusive` saat dibuka lewat shortcut keyboard agar fokus langsung didapat.
 - `Main.qml` binding `onWantsKeyboardChanged`/`onOpenedByKeyboardChanged` memanggilnya.
+- Popup quick (Wi-Fi/Bluetooth) ditambatkan di bawah tombolnya; `HomePanel.quickPopupNeed`
+  menghitung `quickSlot.y + popupBottom + 6` dan `Island.sizes.open` memakai
+  `max(fitHeight, quickPopupNeed) + 14 + 18` untuk semua tab. Daftar popup dibatasi 220 px dan
+  error 4 baris sehingga tinggi island tetap ≤454 px di kanvas `900×460`; field password Wi-Fi
+  membuat `wantsKeyboard`/`typing` aktif selama prompt terbuka.
 - `Island.wantsFront = coveredByFullScreen && (open || alert !== null || height > 0.5)`;
   `Main.qml` memanggil `InputRegion.setLayer(root, wantsFront)` → `LayerOverlay` saat perlu
   tampil di atas aplikasi fullscreen, selain itu `LayerTop`.
@@ -205,9 +215,11 @@ saat ini. Tujuannya agar AI agent memahami alur sebelum mengubah apa pun. Aturan
 
 - Sumber C++ yang dibuat di QML: `MprisPlayers`, `SoundSource`, `ClipboardHistory`, `NotesStore`,
   `TodoStore`, `NotificationLog`, `NotificationHistory`, `NotificationWatcher`, `PowerProfileWatcher`,
-  `JobWatcher` + `JobsModel`, watcher lain, `PanelShortcut`, `FullScreenWatcher`, `PlayerSource`,
-  `LyricsSource`, `PrayerSource`, `WeatherSource`, `UpdatesWatcher`, `CalendarSource`, dll.
-- Sumber itu di-bind ke `Island` (lebar, tinggi, tema, prefs, data) dan ke `SettingsWindow`.
+  `WifiNetworks`, `BluetoothWatcher`, `JobWatcher` + `JobsModel`, watcher lain, `PanelShortcut`,
+  `FullScreenWatcher`, `PlayerSource`, `LyricsSource`, `PrayerSource`, `WeatherSource`,
+  `UpdatesWatcher`, `CalendarSource`, dll.
+- Sumber itu di-bind ke `Island` (lebar, tinggi, tema, prefs, data, `status`/`wifiNetworks`/
+  `bluetoothWatcher`) dan ke `SettingsWindow`.
 - `Main.qml` juga memegang:
   - `root.alert(a, ms)` — satu-satunya gerbang masuk alert ke pill tertutup;
   - `queuedAlerts`, `queueAlert()`, `urgentAlert()`, `flushAlerts()` untuk alert yang menunggu;
@@ -230,7 +242,8 @@ saat ini. Tujuannya agar AI agent memahami alur sebelum mengubah apa pun. Aturan
   - `compact`: `compactWidth` (260) / `compactPillWidth` jika lyric line, tinggi `barHeight`;
   - `peek`: 330 atau 390 (musik) / 360 (jobs), tinggi 60 (atau sesuai job rows);
   - `alert`: `L.alertSize(kind, barHeight, cornerRadius, alert)`;
-  - `menu`: 290 × (16 + rows×36), `tour`: 420×116, `open`: 860 × panel height;
+  - `menu`: 290 × (16 + rows×36), `tour`: 420×116;
+  - `open`: 860 × (`max(fitHeight, quickPopupNeed)` + 14 + 18, baseline 388+32 tanpa popup);
   - `tucked` (fullscreen/`hiddenByUser` saat idle/compact/peek): sliver `sliverWidth × 0`.
 - `showAlert(a, ms)`: set `sliverWidth = alertSize(...).w * 0.4`, set `alert = a`, mulai ulang
   `alertTimer` dengan durasi `ms`; saat timer habis `alert = null`. Notifikasi bisa ditahan selama
@@ -238,7 +251,42 @@ saat ini. Tujuannya agar AI agent memahami alur sebelum mengubah apa pun. Aturan
 - Membuka panel (`open`) menghapus `alert` dan `menuOpen`; menutup panel reset `openedByKeyboard`,
   `touched`, `requestedTab`.
 
-### 6.3 Gerbang alert di `Main.qml`
+### 6.3 Quick buttons: Wi-Fi dan Bluetooth
+
+- **Klik:** tombol cepat Wi-Fi/Bluetooth di `QuickButtons.qml` membuka popup dengan klik kiri;
+  klik kanan memanggil `status.setWifi(bool)`/`status.setBluetooth(bool)` (`SystemStatus` tetap
+  memakai `nmcli radio wifi` / `bluetoothctl power` untuk status cepat). Toggle radio di header
+  popup memancarkan `powerRequested(bool)` dan lewat jalur yang sama. Tombol Volume tetap membuka
+  tab mixer, scroll mengubah volume, klik kanan mute.
+- **Siklus hidup popup:** `onAboutToShow` memanggil `backend.clearError()` dan `setActive(true)`;
+  `onAboutToHide`/destroy memanggil `setActive(false)`. `WifiNetworks` hanya berlangganan sinyal
+  NetworkManager, scan, dan refresh saat aktif; `BluetoothWatcher` hanya menjalankan discovery
+  saat aktif (dihentikan saat popup tutup, timer discovery 15 detik). Wi-Fi password prompt
+  meminta keyboard Island; teks password dibuang saat submit/batal/popup ditutup dan tidak pernah
+  ditulis ke config/log.
+- **Wi-Fi (`WifiNetworks`):** baca `WirelessEnabled`, `Devices`, `AccessPoints` (maks 96 path),
+  `ListConnections`/`GetSettings` untuk profil tersimpan (cache sampai ada sinyal Settings),
+  dedup per SSID (connected dulu, lalu sinyal terkuat). `RequestScan` dibatasi/di-coalesce timer
+  1.2 detik + batas 10 detik ketika aktif. Koneksi jaringan baru memakai
+  `AddAndActivateConnection2` dengan `NmSettings` yang dibangun dari flag keamanan AP (WPA/WPA2/
+  WPA3-SAE: `psk` 8–63 atau 64 hex; WEP: key/hex/passphrase; OWE/Enhanced Open tanpa password;
+  enterprise hanya memakai profil tersimpan). Profil tersimpan tanpa password baru langsung
+  `ActivateConnection`; password baru disimpan lewat `GetSettings` → `updateSettings` (`Update2`)
+  → `ActivateConnection`. Disconnect memakai `Device.Disconnect`. Watcher koneksi memantau state
+  ActiveConnection + timeout 30 detik, lalu memetakan error NetworkManager/D-Bus ke pesan singkat.
+- **Bluetooth (`BluetoothWatcher`):** `deviceList()` memuat perangkat connected/paired/trusted
+  dan perangkat discovered bernama saat adapter powered; data `allDevices` berisi path, nama,
+  address, icon, connected/paired/bonded/trusted, battery, dan RSSI. Aksi Connect memakai
+  `org.bluez.Device1.Connect` D-Bus (timeout 30 detik), Disconnect memakai `Disconnect`; perangkat
+  belum paired dipair dulu lewat `bluetoothctl --agent NoInputNoOutput --timeout 25 pair <MAC>`
+  dengan argumen terstruktur (tanpa shell, address divalidasi regex MAC 6 byte) lalu connect
+  setelah 250 ms. Error BlueZ/D-Bus dipetakan ke pesan singkat; `busyPath` mencegah aksi ganda.
+- **Tampilan/test:** `WifiPopup.qml`/`BluetoothDevices.qml` memakai `QQC.Popup` bertema island
+  (palet sama, header uppercase, tombol radio/refresh, baris 46 px, hover, action). Semua kontrol
+  penting punya `objectName` dan diuji lewat `tests/tst_wifipopup.qml`,
+  `tests/tst_btdevices.qml`, `tests/tst_quickbuttons.qml`, serta integrasi di `tests/tst_island.qml`.
+
+### 6.4 Gerbang alert di `Main.qml`
 
 ```text
 event / watcher / timer
@@ -291,7 +339,7 @@ Perilaku kunci:
 - Event/quake/internet/disk/memory/heat/prayer/prayerSoon/color: masing-masing punya handler di
   `Main.qml` dengan gating setting/prefs terkait; lihat sumber saat mengubah.
 
-### 6.4 Alert kinds, ukuran, dan durasi (lihat `qml/logic.js` + `AlertView.qml` + `Main.qml`)
+### 6.5 Alert kinds, ukuran, dan durasi (lihat `qml/logic.js` + `AlertView.qml` + `Main.qml`)
 
 Ukuran berasal dari `L.alertSize(kind, barHeight, radius, a)`:
 
@@ -483,6 +531,11 @@ Proses eksternal (dipanggil dengan argumen terstruktur, bukan shell): `wpctl`, `
 `bluetoothctl`, `spectacle`, `loginctl`, `checkupdates`, `paru`/`yay`/`sudo pacman` (lewat
 `konsole`), `konsole`, `filelight`, `pw-play`, `plasma-systemmonitor`, `gtk-launch`. Validasi
 `gtk-launch` desktop entry memakai regex `^[\w.-]+$`. Script KWin di-quote dengan JSON.
+Wi-Fi (daftar, scan, connect, disconnect, profil) memakai D-Bus sistem NetworkManager langsung;
+`nmcli` hanya untuk status/toggle radio cepat di `SystemStatus`. Password Wi-Fi hanya dikirim
+sebagai argumen secret D-Bus ke NetworkManager, tidak pernah lewat `QProcess`/shell atau log.
+Pairing Bluetooth memakai `bluetoothctl --agent NoInputNoOutput --timeout 25 pair <MAC>` dengan
+MAC tervalidasi; connect/disconnect memakai D-Bus BlueZ.
 
 ---
 
@@ -503,6 +556,11 @@ Proses eksternal (dipanggil dengan argumen terstruktur, bukan shell): `wpctl`, `
     membuang hasil lama, timeout permintaan.
   - `NotificationWatcher`: koneksi monitor hanya menerima `Notify` + reply, bukan semua lalu lintas.
   - `PowerProfileWatcher`: monitor hanya satu method call OSD.
+  - `WifiNetworks`: langganan D-Bus, refresh/scan, dan cache profil hanya hidup saat popup Wi-Fi
+    terbuka (`setActive`); scan di-coalesce dan daftar AP dibatasi 96 path; tidak ada polling.
+  - `BluetoothWatcher`: daftar perangkat memakai `GetManagedObjects` + refresh di-coalesce 120 ms;
+    discovery hanya saat popup Bluetooth terbuka, berhenti otomatis setelah 15 detik atau saat
+    popup ditutup; tidak ada polling berkala.
   - Clipboard dibatasi 50 unpinned + pinned.
   - Timer/polling di `Main.qml` dan watcher memiliki gating `running`/`enabled` sesuai setelan
     atau visibilitas fitur (lihat bagian 4.1); jaga sifat ini saat menambah fitur.
@@ -541,6 +599,10 @@ Proses eksternal (dipanggil dengan argumen terstruktur, bukan shell): `wpctl`, `
   6. **Privasi jaringan**: semua fitur jaringan dapat dimatikan; data seminimal mungkin; tidak ada
      telemetry. Pertimbangkan HTTP polos `ping.archlinux.org` sebagai kebijakan yang sudah
      didokumentasikan.
+  7. **Wi-Fi/Bluetooth**: password Wi-Fi hanya lewat secret D-Bus ke NetworkManager (tidak pernah
+     ditulis island ke disk, dicetak di log, atau dimasukkan ke argumen proses); input password
+     dibuang saat popup ditutup. Argumen `bluetoothctl` terstruktur dan MAC divalidasi; aksi
+     D-Bus/BlueZ memakai timeout dan error yang dibatasi agar tidak memblokir UI.
 - Selalu jalankan test permission (`tst_notes`, `tst_todo`, `tst_history`, `tst_clipboard`,
   `tst_appconfig`, test `PlasmaSettings` di `tst_watchers`) setelah mengubah penyimpanan.
 
@@ -548,12 +610,13 @@ Proses eksternal (dipanggil dengan argumen terstruktur, bukan shell): `wpctl`, `
 
 ## 12. Arsitektur test
 
-- Total CTest: **15 test**:
+- Total CTest: **16 test**:
   - `qml` — menjalankan **semua** file `tests/tst_*.qml` memakai `/usr/lib/qt6/bin/qmltestrunner`
     (grid `QT_QPA_PLATFORM=offscreen`), import modul `Island` dari `build/`.
-  - 14 test C++: `cpp_mpriseeks` (dalam `dbus-run-session`), `cpp_systemstatus`, `cpp_systemstats`,
+  - 15 test C++: `cpp_mpriseeks` (dalam `dbus-run-session`), `cpp_systemstatus`, `cpp_systemstats`,
     `cpp_calendar`, `cpp_appconfig`, `cpp_instanceguard`, `cpp_clipboard`, `cpp_notes`, `cpp_todo`,
-    `cpp_covercolor`, `cpp_blursettings`, `cpp_windowactivator`, `cpp_history`, `cpp_watchers`.
+    `cpp_covercolor`, `cpp_blursettings`, `cpp_windowactivator`, `cpp_history`, `cpp_watchers`,
+    `cpp_wifinetworks` (dalam `dbus-run-session`).
 - Test QML utama:
   - `tests/tst_logic.qml` — fungsi murni `logic.js`: mapping, ukuran alert, gating fullscreen,
     parsing, tema, kontras, kontrak data, dll.
@@ -561,10 +624,15 @@ Proses eksternal (dipanggil dengan argumen terstruktur, bukan shell): `wpctl`, `
     ukuran & isi alert (mis. `test_profile_alert`) menggunakan `objectName`.
   - `tests/tst_settings.qml` — SettingsWindow/search, label; test lain per fitur (`tst_timer`,
     `tst_prefs`, `tst_components`, `tst_jobs`, `tst_weather`, `tst_lyrics`, `tst_playersource`,
-    `tst_notificationstab`, dll) — total 22 file `tests/tst_*.qml`.
+    `tst_notificationstab`, `tst_wifipopup`, `tst_btdevices`, `tst_quickbuttons`, dll) — total 24
+    file `tests/tst_*.qml`. `tst_island` juga menguji tinggi popup quick Wi-Fi/Bluetooth tetap di
+    dalam kanvas `900×460` dan input region mengikuti.
   - Test QML memakai window offscreen dan simulasi mouse QML; tidak boleh menyentuh layar asli.
 - Test C++ fokus pada fungsi statis/murni dan watcher dengan pesan `DBusMessage` buatan, store
-  dengan `QTemporaryDir`, serta `PlasmaSettings` dengan folder config palsu.
+  dengan `QTemporaryDir`, serta `PlasmaSettings` dengan folder config palsu. `tst_wifinetworks`
+  menguji validasi password/keamanan, `buildSettings`/`updateSettings`, dedup/urutan jaringan,
+  pemetaan error, dan format wire `NmSettings` lewat `dbus-run-session`; `tst_watchers`
+  menguji `BluetoothWatcher::deviceList`/`describeError`/`validAddress`.
 - Test watcher live/D-Bus:
   - `cpp_watchers` membutuhkan session D-Bus asli untuk test `FullScreenWatcher` (nama
     `io.github.alnyz.DynamicIsland`) dan `NotificationWatcher`/`JobWatcher`/`PowerProfileWatcher`.
@@ -587,7 +655,7 @@ Proses eksternal (dipanggil dengan argumen terstruktur, bukan shell): `wpctl`, `
     -p WorkingDirectory=/home/raihan/Workspace/coders/plasma-dynamic-island \
     ctest --test-dir build --output-on-failure
   ```
-  Hasil acuan terakhir: **15/15 passed** (qml ~71 detik, total ~73 detik).
+  Hasil acuan terakhir (2026-12-18): **16/16 passed** (qml ~79 detik, total ~81 detik).
 
 ---
 
@@ -616,7 +684,9 @@ Proses eksternal (dipanggil dengan argumen terstruktur, bukan shell): `wpctl`, `
   `intel_backlight`, LED Caps/Num Lock ada, `coretemp` ada, GPU NVIDIA MX230 + Intel UHD 620
   (baris GPU upstream hanya membaca `amdgpu` sehingga tidak tampil; batasan upstream),
   `checkupdates` tersedia, koneksi via `eth0` (bukan Wi-Fi; alert internet khusus Wi-Fi tidak
-  relevan), `plasma-pa`/`plasma-workspace` private QML module terpasang.
+  relevan; tidak ada `wlan0` sehingga scan/koneksi Wi-Fi live tidak dapat diuji di mesin ini),
+  adapter Bluetooth tersedia tetapi biasanya powered off (scan/pair live tidak diuji tanpa
+  menyalakannya), `plasma-pa`/`plasma-workspace` private QML module terpasang.
   Catatan batasan upstream: `SystemStatus` membaca path baterai tetap
   `/sys/class/power_supply/BAT0/`; di laptop ini baterai ada di `BAT1`, jadi pembacaan baterai
   upstream tidak menemukan baterai sampai path itu ditangani.

@@ -104,7 +104,7 @@ TestCase {
         const row = findChild(win.contentItem, "searchResult" + win.results.indexOf(hit))
         verify(row)
         mouseClick(row)
-        compare(win.page, 9)
+        compare(win.page, 10)
         compare(win.query, "")
     }
 
@@ -138,6 +138,40 @@ TestCase {
         const first = win.results[0]
         keyClick(Qt.Key_Return)
         compare(win.page, first.page)
+    }
+
+    function test_monitor_picker() {
+        const { prefs, win } = make()
+        prefs.display.screen = ""
+        win.screenList = [
+            { name: "HDMI-A-1", model: "LG", width: 2560, height: 1440, primary: false },
+            { name: "eDP-1", model: "eDP-1", width: 1920, height: 1080, primary: true }
+        ]
+        win.page = 9
+        waitForRendering(win.contentItem)
+        const picker = findChild(win.contentItem, "monitorPicker")
+        verify(picker)
+        compare(picker.model.length, 3)
+        compare(picker.currentIndex, 0)
+        compare(picker.currentValue, "")
+        compare(picker.model[1].label, "HDMI-A-1 — LG · 2560×1440")
+        compare(picker.model[2].label, "eDP-1 · 1920×1080 (primary)")
+        const missing = findChild(win.contentItem, "monitorMissing")
+        verify(!missing.visible)
+        picker.activated(1)
+        compare(prefs.display.screen, "HDMI-A-1")
+        compare(picker.currentValue, "HDMI-A-1")
+        // An unplugged choice shows the automatic fallback and explains why.
+        prefs.display.screen = "DP-1"
+        compare(picker.currentIndex, 0)
+        compare(picker.currentValue, "")
+        verify(missing.visible)
+        // Connecting it again selects it without touching the preference.
+        win.screenList = win.screenList.concat([{ name: "DP-1", model: "Dell", width: 1920, height: 1080, primary: false }])
+        compare(picker.currentIndex, 3)
+        compare(picker.currentValue, "DP-1")
+        verify(!missing.visible)
+        prefs.display.screen = ""
     }
 
     function test_cover_tint_switch() {

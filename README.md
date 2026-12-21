@@ -44,9 +44,12 @@ Only the repository name differs (`plasma-dynamic-island`); the installed app is
   by older versions are tightened when read.
 - **Safer autostart entry:** the executable path written to the XDG autostart desktop file is
   quoted and escaped for Desktop Entry and KConfig rules.
-- **Primary display:** the QML window and LayerShell surface are explicitly pinned to Qt's primary
-  screen, instead of relying on the coordinate-based default that can pick another monitor in a
-  multi-monitor setup.
+- **Display selection:** the QML window and LayerShell surface use Qt's primary screen by default,
+  so the island no longer relies on the coordinate-based default that can pick another monitor in
+  a multi-monitor setup. **Settings → Display** lists every connected monitor (updated
+  automatically on hotplug) and can move the island to another one. A disconnected choice falls
+  back to the primary display until the monitor returns; the full-screen watcher follows the
+  chosen monitor.
 - **Power-profile alert:** a read-only libdbus monitor watches Plasma's
   `org.kde.osdService.powerProfileChanged` OSD calls (for example the `Meta+B` shortcut or the
   battery applet) and mirrors them as a compact **Power Saver**, **Balanced** or **Performance**
@@ -258,13 +261,19 @@ popup and closes after the pointer leaves both.
 ## Settings
 
 Open Settings with the gear button in the panel or from the right-click menu. Settings has a search
-box and ten pages: **Look**, **Behaviour**, **Alerts**, **When idle**, **Calendar**, **Weather**,
-**Prayer times**, **Quick buttons**, **Quick links**, and **General**.
+box and eleven pages: **Look**, **Behaviour**, **Alerts**, **When idle**, **Calendar**, **Weather**,
+**Prayer times**, **Quick buttons**, **Quick links**, **Display**, and **General**.
+
+**Display** chooses which connected monitor shows the island. **Primary display (automatic)** is
+the default and follows Qt's primary screen (the same display the island used before). Every
+connected monitor is detected automatically and listed with its connector name, model, resolution
+and primary marker; the choice is remembered across restarts. If a chosen monitor is unplugged,
+the island falls back to the primary display and returns when that monitor reconnects.
 
 **General** includes **Start at login**, showing the tour again, and **Reset to defaults**. Reset
-returns appearance and behaviour preferences to defaults, while keeping personal data such as
-calendar links, custom adhan files, the selected animation file, quick links, saved colours,
-known notification apps and last-known prayer location.
+returns appearance, behaviour and display preferences to defaults, while keeping personal data
+such as calendar links, custom adhan files, the selected animation file, quick links, saved
+colours, known notification apps and last-known prayer location.
 
 ### Calendar
 

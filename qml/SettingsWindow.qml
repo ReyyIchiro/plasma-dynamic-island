@@ -18,6 +18,8 @@ QQC.ApplicationWindow {
     property var appConfig: null
     // BlurSettings: KWin's blur strength. Passed in, like appConfig, so tests load without it.
     property var blur: null
+    // Connected monitors from the Screens singleton, passed in so tests can supply their own.
+    property var screenList: []
     signal tourRequested()
 
     title: "Dynamic Island settings"
@@ -36,6 +38,7 @@ QQC.ApplicationWindow {
     readonly property var knownApps: L.parseKnownApps(prefs.history.known)
     readonly property var offApps: L.toList(prefs.history.off)
     readonly property var urgentApps: L.toList(prefs.fullScreen.urgent)
+    readonly property var screenChoices: L.screenChoices(win.screenList)
 
     function saveLinks(list) { prefs.tools.links = JSON.stringify(list) }
     function moved(list, from, to) {
@@ -109,6 +112,7 @@ QQC.ApplicationWindow {
             { label: "Prayer times", icon: "chronometer" },
             { label: "Quick buttons", icon: "view-grid" },
             { label: "Quick links", icon: "link" },
+            { label: "Display", icon: "preferences-desktop-display" },
             { label: "General", icon: "preferences-system" }
     ]
 
@@ -1130,6 +1134,36 @@ QQC.ApplicationWindow {
                         text: "They open from the island: ⋯ → Quick links."
                         opacity: 0.7
                         font: Kirigami.Theme.smallFont
+                    }
+                }
+            }
+            Page {
+                title: "Display"
+                Kirigami.FormLayout {
+                    Layout.fillWidth: true
+                    QQC.ComboBox {
+                        objectName: "monitorPicker"
+                        Kirigami.FormData.label: "Show the island on:"
+                        textRole: "label"
+                        valueRole: "key"
+                        model: win.screenChoices
+                        currentIndex: Math.max(0, win.screenChoices.findIndex(c => c.key === win.prefs.display.screen))
+                        onActivated: index => win.prefs.display.screen = win.screenChoices[index].key
+                    }
+                    QQC.Label {
+                        objectName: "monitorMissing"
+                        visible: win.prefs.display.screen.length > 0 && !L.screenConnected(win.screenList, win.prefs.display.screen)
+                        text: win.prefs.display.screen + " is not connected. Using the primary display until it comes back."
+                        wrapMode: Text.Wrap
+                        Layout.maximumWidth: 380
+                        opacity: 0.7
+                    }
+                    QQC.Label {
+                        Kirigami.FormData.label: "Monitors:"
+                        text: "Connected displays are detected automatically. Primary display (automatic) follows Qt's primary screen; picking a monitor keeps the island there even if the primary changes."
+                        wrapMode: Text.Wrap
+                        Layout.maximumWidth: 380
+                        opacity: 0.7
                     }
                 }
             }

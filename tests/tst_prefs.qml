@@ -59,6 +59,20 @@ TestCase {
         compare(p.prayer.lastPlace, '{"lat":1,"lon":2,"country":"ID"}')
     }
 
+    function test_display_setting_survives_restart_and_resets() {
+        const p = createTemporaryObject(prefsComp, tc, { location: tc.file + "-display" })
+        compare(p.display.screen, "")
+        let changes = 0
+        p.display.screenChanged.connect(() => changes++)
+        p.display.screen = "HDMI-A-1"
+        compare(changes, 1)
+        wait(700)
+        const q = createTemporaryObject(prefsComp, tc, { location: tc.file + "-display" })
+        compare(q.display.screen, "HDMI-A-1")
+        q.reset()
+        compare(q.display.screen, "")
+    }
+
     function test_reset_keeps_calendars() {
         const p = createTemporaryObject(prefsComp, tc)
         p.calendar.icsUrls = ["https://a.example/x.ics"]

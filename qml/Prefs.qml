@@ -11,6 +11,7 @@ QtObject {
         style: { look: "notch", accent: "#0a84ff", coverTint: true, liveBars: true, theme: "dark", translucent: false, color: "", opacity: -1 },
         shape: { height: 32, idleWidth: 180, compactWidth: 260, radius: 12, ears: 8 },
         behaviour: { cycleSeconds: 6, swipeHoldSeconds: 15, pausedMinutes: 5, openOnHover: false, coverLookup: true, lyrics: true, pillLyrics: true, lyricSourcesOff: [], pauseOnUnplug: true },
+        display: { screen: "" },
         weather: { city: "", latitude: 0, longitude: 0, fahrenheit: false, country: "" },
         prayer: { enabled: false, method: "auto", adzan: false, adjust: [0, 0, 0, 0, 0] },
         quickButtons: { hidden: [] },
@@ -68,6 +69,14 @@ QtObject {
         property bool pauseOnUnplug: prefs.defaults.behaviour.pauseOnUnplug
         // The first-run tour has been seen or skipped.
         property bool tourSeen: false
+    }
+
+    // Which monitor shows the island: a QScreen name such as "HDMI-A-1", or "" to follow the
+    // primary display. A disconnected monitor falls back to the primary until it returns.
+    property Settings display: Settings {
+        location: prefs.location
+        category: "display"
+        property string screen: prefs.defaults.display.screen
     }
 
     // Calendar links are not part of reset: they are the user's data, not a look.

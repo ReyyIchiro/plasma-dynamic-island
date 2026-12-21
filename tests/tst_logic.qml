@@ -1054,6 +1054,27 @@ TestCase {
         compare(glance.time, "3:00 PM")
     }
 
+    function test_screen_choices_and_connection() {
+        const screens = [
+            { name: "HDMI-A-1", model: "LG ULTRAGEAR+", width: 2560, height: 1440, primary: false },
+            { name: "eDP-1", model: "eDP-1", width: 1920, height: 1080, primary: true }
+        ]
+        const choices = L.screenChoices(screens)
+        compare(choices.length, 3)
+        compare(choices[0].key, "")
+        compare(choices[0].label, "Primary display (automatic)")
+        compare(choices[1].key, "HDMI-A-1")
+        compare(choices[1].label, "HDMI-A-1 — LG ULTRAGEAR+ · 2560×1440")
+        compare(choices[2].key, "eDP-1")
+        compare(choices[2].label, "eDP-1 · 1920×1080 (primary)")
+        // Malformed entries are skipped and missing data yields only the automatic choice.
+        compare(L.screenChoices([null, { name: "" }, { name: "DP-1" }]).length, 2)
+        compare(L.screenChoices(undefined).length, 1)
+        verify(L.screenConnected(screens, ""))
+        verify(L.screenConnected(screens, "eDP-1"))
+        verify(!L.screenConnected(screens, "DP-1"))
+    }
+
     function test_systemText() {
         compare(L.uptimeText(25 * 60), "On for 25 min")
         compare(L.uptimeText(5 * 3600 + 100), "On for 5 h")

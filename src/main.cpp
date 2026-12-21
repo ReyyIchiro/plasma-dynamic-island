@@ -8,7 +8,6 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQuickWindow>
-#include <QScreen>
 #include <QSocketNotifier>
 
 #include <csignal>
@@ -114,14 +113,11 @@ int main(int argc, char *argv[])
     layer->setExclusiveZone(-1);
     layer->setKeyboardInteractivity(LayerShellQt::Window::KeyboardInteractivityNone);
     layer->setMargins({0, 0, 0, 0});
-    // On a multi-monitor desktop Qt's default window screen can be the one at (0, 0) instead of
-    // KDE's primary display (e.g. an external monitor above the laptop), so the island would only
-    // appear on that monitor. Pin both the Qt window and the layer surface to the primary screen
-    // so the island and its full-screen watcher follow the main display.
-    if (QScreen *primary = QGuiApplication::primaryScreen()) {
-        window->setScreen(primary);
-        layer->setScreen(primary);
-    }
+    // The display (primary by default, or the monitor chosen in Settings) is applied from
+    // Main.qml before this show(). Keep the window alive when the compositor dismisses a layer
+    // surface because its output went away, so the same Screens watcher can remap it on another
+    // monitor instead of leaving the island hidden.
+    layer->setCloseOnDismissed(false);
     window->show();
 
     return app.exec();

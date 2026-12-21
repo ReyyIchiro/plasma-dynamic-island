@@ -24,6 +24,48 @@ Log perubahan fork pribadi `ReyyIchiro/plasma-dynamic-island` (di atas upstream
 
 ---
 
+## 2026-12-21 — feat: choose which monitor shows the island
+
+- **Perubahan:** singleton C++/QML baru `Screens` (`src/screens.{h,cpp}`, terdaftar di
+  `qt_add_qml_module` dan `tst_watchers`) mendeteksi semua monitor aktif secara event-driven
+  (`QGuiApplication::screenAdded/screenRemoved/primaryScreenChanged` dan
+  `QScreen::geometryChanged`, digabung lewat `QTimer::singleShot(0)` tanpa polling), mengekspos
+  daftar `{ name, model, width, height, primary }` terurut nama konektor, serta
+  `resolve()`/`applyToWindow()` untuk memilih monitor tersimpan → primary → monitor pertama.
+  `src/main.cpp` tidak lagi mem-pin layar primer saat startup dan menyetel
+  `LayerShellQt::Window::setCloseOnDismissed(false)` agar window tetap hidup saat output hilang.
+  `qml/Main.qml` menerapkan layar sebelum `show()`, saat `prefs.display.screen` berubah, dan saat
+  `Screens.screensChanged`; memindahkan window terlihat dilakukan dengan hide →
+  `setScreen()` window + layer → show agar `QWaylandLayerSurface` membuat surface baru di output
+  target. `Prefs.qml` menyimpan `display.screen` (`""` = otomatis/primer, default) di grup
+  `[display]` dan ikut `reset()`. `SettingsWindow.qml` mendapat halaman **Display** berisi ComboBox
+  `monitorPicker` dan label `monitorMissing`; `logic.js` menambah `screenChoices()` dan
+  `screenConnected()`. `FullScreenWatcher.screenName` tetap mengikuti `root.screen.name` sehingga
+  watcher fullscreen mengikuti monitor terpilih. Test C++ (`screenResolution`, `screenDescription`,
+  `screensListsCurrentMonitors`, `screenApplicationFallback`) dan QML (`tst_prefs`, `tst_logic`,
+  `tst_settings`) ditambahkan/diperbarui.
+- **Alasan/dampak:** pengguna bisa memilih monitor mana yang menampilkan island lewat
+  **Settings → Display**, dengan default **Primary display (automatic)** yang mempertahankan
+  perilaku layar primer Qt sebelumnya. Monitor terdeteksi otomatis saat hotplug; pilihan yang
+  monitornya dicabut kembali ke layar primer tanpa menghapus preferensi dan pulih saat monitor
+  tersambung lagi. Tidak ada polling/timer berkala, tidak ada data baru di luar preferensi
+  `[display] screen` di config yang sudah ada, dan identitas upstream tidak berubah.
+- **Dokumen diperbarui:** `docs/ARCHITECTURE.md`, `FORK.md`, `README.md`, `docs/CHANGELOG.md`.
+- **Verifikasi:** probe `WAYLAND_DEBUG=1` di sesi Wayland nyata membuktikan hide → `setScreen` →
+  show mengirim `get_layer_surface` baru ke `wl_output` berbeda; probe `kwin_wayland --virtual`
+  menjalankan binary terpasang dengan preferensi monitor terhubung, monitor tidak terhubung
+  (fallback), dan otomatis tanpa QML warning/binding loop dan mempertahankan `[display] screen`.
+  QML offscreen `tst_settings` 18/18; CTest penuh lewat `systemd-run --user ... ctest --test-dir
+  build --output-on-failure`: **16/16 passed** (qml 90,09 dtk, total 92,67 dtk). Build +
+  install/restart normal (stop unit autostart, `cmake --install build`, start): service
+  `active/running` (MainPID 165887), journal tanpa warning sejak start, D-Bus
+  `io.github.alnyz.DynamicIsland` dimiliki PID 165887, `plasmarc [OSD] Enabled=false`, folder data
+  `700` dan `plasma-state.json` mode `600`. Catatan: di sesi ini `QGuiApplication::primaryScreen()`
+  melaporkan `HDMI-A-1` sedangkan primary KDE/kscreen adalah `eDP-1`; mode otomatis mengikuti
+  layar primer Qt, dan memilih monitor di Settings mem-pin konektor tersebut.
+
+---
+
 ## 2026-12-18 — fix: power Bluetooth on past rfkill and theme the quick popups
 
 - **Perubahan:** `SystemStatus::setBluetooth(true)` sekarang menjalankan

@@ -89,11 +89,33 @@ Semua perubahan lokal ditulis dalam commit terpisah di atas upstream. Ringkasnya
 4. **Autostart lebih aman** (`src/appconfig.cpp`)
    - Path executable di `Exec=` dikutip sesuai aturan Desktop Entry (termasuk escape `"`, `\`,
      `` ` ``, `$`, dan `%`), ditulis atomik lewat `QSaveFile`.
-5. **Selalu tampil di layar utama** (`src/main.cpp`)
+5. **Pilihan monitor, default layar primer** (`src/screens.{h,cpp}`, `src/main.cpp`,
+   `qml/Main.qml`, `qml/Prefs.qml`, `qml/SettingsWindow.qml`, `qml/logic.js`)
    - Qt memilih layar berdasarkan posisi (0, 0), yang di setup multi-monitor bisa monitor
-     eksternal di atas laptop, bukan layar utama KDE. Window QML dan permukaan LayerShellQt
-     sekarang dipasang eksplisit ke `QGuiApplication::primaryScreen()` (di laptop ini `eDP-1`),
-     sehingga island muncul di layar utama dan tetap mengikuti layar tersebut.
+     eksternal di atas laptop. Window QML dan permukaan LayerShellQt dipasang eksplisit ke
+     `QGuiApplication::primaryScreen()` secara default (perilaku yang sama seperti perbaikan
+     sebelumnya), dan tidak lagi bergantung pada koordinat default Qt.
+   - Singleton `Screens` mendeteksi semua monitor aktif secara dinamis (`screenAdded`,
+     `screenRemoved`, `primaryScreenChanged`, `geometryChanged`, digabung lewat refresh satu
+     event-loop tick tanpa polling) dan mengekspos daftar `{ name, model, width, height, primary }`
+     yang diurutkan berdasarkan nama konektor. `Screens.resolve()` memilih monitor tersimpan bila
+     masih terhubung, kalau tidak kembali ke layar primer, lalu monitor pertama.
+   - **Settings → Display** menampilkan ComboBox berisi opsi **Primary display (automatic)**
+     (`screen: ""`) dan setiap monitor terhubung; pilihan disimpan di `[display] screen`
+     `~/.config/dynamic-island.conf`, ikut di-reset, dan tidak hilang saat monitor diputus-pasang.
+     Jika monitor pilihan sedang tidak terhubung, halaman menampilkan keterangan fallback ke layar
+     primer. `Main.qml` menerapkan ulang pilihan saat preferensi berubah atau daftar monitor
+     berubah, sehingga fallback dan pemulihan otomatis berjalan.
+   - Layer-shell memilih output hanya saat surface dibuat; `Screens.applyToWindow()` melakukan
+     no-op bila window dan layer sudah di layar target, atau hide → `setScreen()` keduanya →
+     show untuk membuat surface baru saat berpindah monitor. `layer->setCloseOnDismissed(false)`
+     menjaga window tetap hidup saat compositor menutup surface karena output hilang.
+     `FullScreenWatcher.screenName` tetap mengikuti `root.screen.name`, jadi watcher fullscreen
+     otomatis mengikuti monitor terpilih.
+   - Catatan mesin ini (probe 2026-12-21): `QGuiApplication::primaryScreen()` melaporkan
+     `HDMI-A-1` (0,0) sedangkan primary KDE/kscreen (priority 1) adalah `eDP-1` (0,1080). Karena
+     itu UI menyebut opsi otomatis sebagai layar primer Qt, bukan primary KDE; memilih monitor
+     tertentu dengan nama konektor mem-pin island ke sana.
 6. **Alert power profile Plasma di notch** (`src/powerprofilewatcher.{h,cpp}`, `qml/Main.qml`,
    `qml/AlertView.qml`, `qml/logic.js`)
    - Plasma menampilkan OSD saat profil daya diganti lewat shortcut `Meta+B` atau applet
@@ -144,9 +166,12 @@ Semua perubahan lokal ditulis dalam commit terpisah di atas upstream. Ringkasnya
    PlasmaSettings (pilihan pengguna, pemulihan setelah "crash", OSD yang sudah off), test
    permission folder/file, test quoting autostart, test `PowerProfileWatcher`, test
    `WifiNetworks` (validasi password/keamanan, settings, dedup, error, format wire D-Bus), test
-   watcher `BluetoothWatcher`, test QML untuk ukuran/isi alert `profile`, popup Wi-Fi/Bluetooth,
-   tombol cepat, dan tinggi popup tanpa keluar kanvas (total 16 CTest target, 24 file QML, 15 test
-   C++).
+   watcher `BluetoothWatcher`, test `Screens` (`resolve` untuk pilihan tersimpan/fallback primer/
+   display pertama, `describe` urutan & isi monitor, daftar singleton mengikuti layar saat ini),
+   test QML opsi monitor & status koneksi (`logic.js`), persistensi/reset `Prefs.display.screen`,
+   dan ComboBox monitor di Settings (pilihan, fallback monitor hilang, pemulihan saat monitor
+   kembali); test QML untuk ukuran/isi alert `profile`, popup Wi-Fi/Bluetooth, tombol cepat, dan
+   tinggi popup tanpa keluar kanvas (total 16 CTest target, 24 file QML, 15 test C++).
 
 ## 3. Build, test, dan install lokal
 

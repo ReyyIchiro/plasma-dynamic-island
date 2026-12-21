@@ -383,6 +383,31 @@ function toList(value) {
     return typeof value === "string" ? [value] : Array.from(value)
 }
 
+// Options for the monitor picker: "" follows the primary display, then each connected screen.
+function screenChoices(screens) {
+    const list = [{ key: "", label: "Primary display (automatic)" }]
+    for (const s of toList(screens)) {
+        if (!s || !s.name)
+            continue
+        let label = s.name
+        if (s.model && s.model !== s.name)
+            label += " — " + s.model
+        if (s.width > 0 && s.height > 0)
+            label += " · " + s.width + "×" + s.height
+        if (s.primary)
+            label += " (primary)"
+        list.push({ key: s.name, label: label })
+    }
+    return list
+}
+
+// True when the chosen screen is automatic (""), or its monitor is currently connected.
+function screenConnected(screens, name) {
+    if (!name)
+        return true
+    return toList(screens).some(s => s && s.name === name)
+}
+
 // What the idle pill shows, most urgent first: an event starting within 30 minutes,
 // low battery, then the time and weather the user chose, plus the pending update count when there is one.
 function idleGlance(o) {

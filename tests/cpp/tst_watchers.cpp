@@ -3,7 +3,11 @@
 #include "capslockwatcher.h"
 #include "fullscreenwatcher.h"
 #include "inputregion.h"
+#include "screens.h"
 #include <QDBusConnection>
+#include <QGuiApplication>
+#include <QScreen>
+#include <QWindow>
 #include "jobwatcher.h"
 #include "notificationwatcher.h"
 #include "plasmasettings.h"
@@ -261,6 +265,71 @@ private Q_SLOTS:
         w.reportActivated(QStringLiteral("HDMI-A-1"), true, QStringLiteral("mpv"));
         QVERIFY(!w.active());
         QCOMPARE(switched.count(), 2);
+    }
+
+    void screenResolution()
+    {
+        const QStringList available = {QStringLiteral("HDMI-A-1"), QStringLiteral("eDP-1")};
+        QCOMPARE(Screens::resolve(QStringLiteral("HDMI-A-1"), available, QStringLiteral("eDP-1")), QStringLiteral("HDMI-A-1"));
+        QCOMPARE(Screens::resolve(QString(), available, QStringLiteral("eDP-1")), QStringLiteral("eDP-1"));
+        // A chosen monitor that is unplugged falls back to the primary display.
+        QCOMPARE(Screens::resolve(QStringLiteral("DP-1"), available, QStringLiteral("eDP-1")), QStringLiteral("eDP-1"));
+        // If the primary is missing too, use the first connected display.
+        QCOMPARE(Screens::resolve(QStringLiteral("DP-1"), available, QStringLiteral("HDMI-A-2")), QStringLiteral("HDMI-A-1"));
+        QCOMPARE(Screens::resolve(QString(), {}, QStringLiteral("eDP-1")), QString());
+    }
+
+    void screenDescription()
+    {
+        QScreen *primary = QGuiApplication::primaryScreen();
+        QVERIFY(primary);
+        QList<QScreen *> input = QGuiApplication::screens();
+        input.append(nullptr);
+        // Put the primary last so sorting by connector name is exercised.
+        input.removeOne(primary);
+        input.append(primary);
+        const QVariantList list = Screens::describe(input, primary);
+        QCOMPARE(list.size(), QGuiApplication::screens().size());
+        for (int i = 1; i < list.size(); ++i) {
+            QVERIFY(list.at(i - 1).toMap().value(QStringLiteral("name")).toString()
+                    <= list.at(i).toMap().value(QStringLiteral("name")).toString());
+        }
+        bool found = false;
+        for (const QVariant &entry : list) {
+            const QVariantMap map = entry.toMap();
+            if (map.value(QStringLiteral("name")).toString() != primary->name())
+                continue;
+            QVERIFY(map.value(QStringLiteral("primary")).toBool());
+            QCOMPARE(map.value(QStringLiteral("width")).toInt(), primary->geometry().width());
+            QCOMPARE(map.value(QStringLiteral("height")).toInt(), primary->geometry().height());
+            found = true;
+        }
+        QVERIFY(found);
+    }
+
+    void screensListsCurrentMonitors()
+    {
+        Screens screens;
+        QCOMPARE(screens.screens().size(), QGuiApplication::screens().size());
+        QCOMPARE(screens.primary(), QGuiApplication::primaryScreen()->name());
+        bool hasPrimary = false;
+        for (const QVariant &entry : screens.screens()) {
+            const QVariantMap map = entry.toMap();
+            if (map.value(QStringLiteral("name")).toString() == screens.primary()
+                && map.value(QStringLiteral("primary")).toBool())
+                hasPrimary = true;
+        }
+        QVERIFY(hasPrimary);
+    }
+
+    void screenApplicationFallback()
+    {
+        QVERIFY(!Screens::applyToWindow(nullptr, QString()));
+        QWindow window;
+        QScreen *primary = QGuiApplication::primaryScreen();
+        QVERIFY(primary);
+        QVERIFY(Screens::applyToWindow(&window, QStringLiteral("DP-not-connected")));
+        QCOMPARE(window.screen(), primary);
     }
 
     void emptyInputRegionStaysSmall()

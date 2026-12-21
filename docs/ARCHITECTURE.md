@@ -18,8 +18,8 @@ saat ini. Tujuannya agar AI agent memahami alur sebelum mengubah apa pun. Aturan
   - data: `~/.local/share/dynamic-island/`
   - autostart/desktop entry: `dynamic-island.desktop`
 - Tujuan fork: hardening lokal (single instance, snapshot/restore Plasma aman, permission privat,
-  autostart aman, layar primer eksplisit, alert power profile, daftar perangkat Wi-Fi/Bluetooth
-  dari tombol cepat) sambil tetap mudah sinkron dengan upstream.
+  autostart aman, pilihan monitor dengan default layar primer Qt, alert power profile, daftar
+  perangkat Wi-Fi/Bluetooth dari tombol cepat) sambil tetap mudah sinkron dengan upstream.
 - Perubahan yang menyentuh identitas/API Plasma harus diisolasi dan punya fallback agar tidak
   menjatuhkan seluruh island jika Plasma berubah.
 
@@ -48,11 +48,12 @@ saat ini. Tujuannya agar AI agent memahami alur sebelum mengubah apa pun. Aturan
 
 | File | Peran |
 |---|---|
-| `src/main.cpp` | Mode `--restore-plasma`, `InstanceGuard`, `QApplication`, nama/desktop file, signal handler, `aboutToQuit` restore, load QML `Island/Main`, setup LayerShellQt + primary screen |
+| `src/main.cpp` | Mode `--restore-plasma`, `InstanceGuard`, `QApplication`, nama/desktop file, signal handler, `aboutToQuit` restore, load QML `Island/Main`, setup LayerShellQt (`closeOnDismissed=false`), `show()` setelah QML memilih layar |
 | `src/instanceguard.{h,cpp}` | Lock `QLockFile` di `$XDG_RUNTIME_DIR/dynamic-island.lock` (fallback temp per uid); instance kedua keluar |
 | `src/appconfig.{h,cpp}` | Singleton `AppConfig`: path `~/.config/dynamic-island.conf` (dibuat `0600`), toggle autostart desktop entry dengan quoting Exec yang aman, tulis atomik |
 | `src/plasmasettings.{h,cpp}` | Singleton `PlasmaSettings`: snapshot/tulis/restore OSD + popup Plasma lewat recovery state `plasma-state.json` |
 | `src/inputregion.{h,cpp}` | Singleton `InputRegion`: mask input Qt Wayland, keyboard interactivity LayerShellQt, layer Top/Overlay, blur KWin rounded region |
+| `src/screens.{h,cpp}` | Singleton `Screens`: daftar monitor terhubung (deteksi hotplug event-driven), `resolve()`/`describe()`, `applyToWindow()` memindahkan window + layer-shell ke monitor pilihan/default primer |
 
 ### 3.2 Tipe C++ untuk QML (semuanya terdaftar di `qt_add_qml_module`)
 
@@ -86,16 +87,16 @@ saat ini. Tujuannya agar AI agent memahami alur sebelum mengubah apa pun. Aturan
 
 | File | Peran |
 |---|---|
-| `qml/Main.qml` | Composition root: root `Window` transparan `900×460` sebagai kanvas; membuat semua sumber/watcher (termasuk `WifiNetworks` dan `BluetoothWatcher`), `Prefs`, `SettingsWindow`; mendefinisikan `root.alert()`, `queueAlert()`, `urgentAlert()`, `flushAlerts()`, timer berkala, koneksi D-Bus/sistem; mem-bind `SystemStatus`/`WifiNetworks`/`BluetoothWatcher` ke `Island` |
+| `qml/Main.qml` | Composition root: root `Window` transparan `900×460` sebagai kanvas; membuat semua sumber/watcher (termasuk `WifiNetworks` dan `BluetoothWatcher`), `Prefs`, `SettingsWindow`; mendefinisikan `applyScreen()` (`Screens.apply`) beserta `Connections` ke `prefs.display.screen`/`Screens.screensChanged`; meneruskan `screenList: Screens.screens` ke `SettingsWindow`; mendefinisikan `root.alert()`, `queueAlert()`, `urgentAlert()`, `flushAlerts()`, timer berkala, koneksi D-Bus/sistem; mem-bind `SystemStatus`/`WifiNetworks`/`BluetoothWatcher` ke `Island` |
 | `qml/Island.qml` | Visual utama notch/pill/panel: state `mode` (`idle`, `compact`, `peek`, `alert`, `menu`, `tour`, `open`), ukuran, animasi, event pointer/scroll/swipe, `showAlert()`, timer alert, mode `hiddenByUser`, tuck di fullscreen, indikator mic/camera/shelf, wiring sinyal ke Main; tinggi `open` mengikuti `HomePanel.fitHeight`/`quickPopupNeed` |
 | `qml/HomePanel.qml` | Host tab Home/Music/Timer/dll; mem-bind `status`/`wifiNetworks`/`bluetoothWatcher` ke `QuickButtons`, menghitung `quickPopupNeed`/`fitHeight`, serta meneruskan `wantsKeyboard`/`typing` dari popup |
 | `qml/QuickButtons.qml` | Tombol cepat Battery/Volume/Wi-Fi/Bluetooth/DND/Awake/Screenshot/Lock; klik kiri Wi-Fi/Bluetooth membuka popup daftar, klik kanan toggle radio lewat `SystemStatus`; `status`/backend dapat diinjeksi untuk test; mengekspos `popupBottom` agar panel memberi ruang |
 | `qml/WifiPopup.qml` | Popup daftar jaringan Wi-Fi: radio + scan/refresh di header, baris connected/saved/security/sinyal, connect/disconnect, form password inline (`TextInput` echoMode Password) yang meminta keyboard Island dan dibuang saat popup ditutup, error terbatas 4 baris, list maks 220 px |
 | `qml/BluetoothDevices.qml` | Popup daftar perangkat Bluetooth: radio + scan di header, baris connected/paired/available dengan battery/RSSI, tombol Pair/Connect/Disconnect, indikator sibuk, hint adapter mati/tidak ada, error terbatas 4 baris, list maks 220 px |
 | `qml/AlertView.qml` | Render semua jenis alert di pill tertutup: volume/brightness, profile, notifikasi, job, power/charger, privacy, event, quake, vpn, memory/heat, internet, disk, color, capslock/numlock, prayer, dll. Semua elemen penting memakai `objectName` untuk test |
-| `qml/logic.js` | Fungsi murni: ukuran alert `alertSize()`, state island `islandState()`, gating fullscreen `fullScreenAllowed()`, mapping profile `powerProfile()`, parsing/format/helpers, tema `themeColors()` dll. |
-| `qml/Prefs.qml` | Skema setting (`QtCore.Settings` di `~/.config/dynamic-island.conf`): defaults, kategori `style`, `shape`, `behaviour`, `calendar`, `weather`, `prayer`, `quickButtons`, `idle`, `show`, `history`, `fullScreen`, `tools`, `panel`; `reset()` |
-| `qml/SettingsWindow.qml` | Jendela setting (QtQuick Controls + Kirigami), pencarian setting, binding ke `Prefs`, toggle autostart, kustomisasi    |
+| `qml/logic.js` | Fungsi murni: ukuran alert `alertSize()`, state island `islandState()`, gating fullscreen `fullScreenAllowed()`, mapping profile `powerProfile()`, pilihan monitor `screenChoices()`/`screenConnected()`, parsing/format/helpers, tema `themeColors()` dll. |
+| `qml/Prefs.qml` | Skema setting (`QtCore.Settings` di `~/.config/dynamic-island.conf`): defaults, kategori `style`, `shape`, `behaviour`, `display`, `calendar`, `weather`, `prayer`, `quickButtons`, `idle`, `show`, `history`, `fullScreen`, `tools`, `panel`; `reset()` |
+| `qml/SettingsWindow.qml` | Jendela setting (QtQuick Controls + Kirigami), pencarian setting, binding ke `Prefs`, toggle autostart, halaman **Display** dengan ComboBox `monitorPicker` + label fallback `monitorMissing`, kustomisasi |
 | Tab/komponen lain | `MusicPlayer.qml`/`MusicCard.qml`/`CoverFlyer.qml`/`Bars.qml`/`Pill.qml`/`Mixer.qml`/`VolumeSlider.qml`, `TimerModel.qml`/`TimerCard.qml`/`TimerTab.qml`, `MonthCalendar.qml`/`UpNext.qml`/`PrayerCard.qml`/`PrayerSource.qml`, `WeatherSource.qml`/`WeatherCard.qml`/`weather.js`, `ClipboardTab.qml`, `NotesTab.qml`, `TodoList.qml`, `ShelfTab.qml`, `QuickLinksTab.qml`, `ColorTab.qml`, `JobsModel.qml`, `NotificationHistory.qml`/`NotificationsTab.qml`, `UpdatesTab.qml`, `SystemTab.qml`, `Slide.qml`/`TourCard.qml`/`PillMenu.qml`/`PeekSeekBar.qml`/`LivePosition.qml` |
 | `qml/MprisPlayers.qml` | **Satu-satunya file** yang mengimpor `org.kde.plasma.private.mpris`; jaga isolasi ini |
 | `qml/SoundSource.qml` | Mengimpor `org.kde.plasma.private.volume` (plasma-pa/plasma-workspace) untuk output/input/app streams; monitor level hanya saat dibutuhkan |
@@ -139,11 +140,17 @@ saat ini. Tujuannya agar AI agent memahami alur sebelum mengubah apa pun. Aturan
    - `anchor = AnchorTop`, `exclusiveZone = -1` (tidak didorong panel dock lain);
    - `keyboardInteractivity = None` awal; diatur `InputRegion.setKeyboard()` saat butuh;
    - margin 0;
-   - jika ada `QGuiApplication::primaryScreen()`, pasang `window->setScreen(primary)` **dan**
-     `layer->setScreen(primary)` — mengatasi Qt memilih layar di koordinat (0,0) yang bukan layar
-     primer KDE pada multi-monitor.
+   - `closeOnDismissed = false` agar window tetap hidup saat compositor menutup layer surface
+     karena outputnya hilang (mis. monitor dicabut), lalu `Screens` bisa memindahkannya ke
+     monitor lain.
+   - Pemilihan layar (monitor pilihan atau default `QGuiApplication::primaryScreen()`) dilakukan
+     dari `Main.qml` lewat `Screens.apply(root, prefs.display.screen)` sebelum `show()`, bukan
+     lagi di `main.cpp`; ini juga mengatasi Qt memilih layar koordinat (0,0) yang bisa berbeda
+     dari layar primer Qt pada multi-monitor.
 8. `window->show()`, masuk event loop Qt.
 9. QML `Main.qml` `Component.onCompleted`:
+   - `applyScreen()` → `Screens.apply(root, prefs.display.screen)` (memasang screen window +
+     layer sebelum `main.cpp` memanggil `show()`);
    - `todoStore.importLegacy()` (migrasi sekali);
    - `PlasmaSettings.setOsdEnabled(!prefs.show.levels)`;
    - `PlasmaSettings.setPopupsEnabled(!prefs.show.notifications)`;
@@ -152,8 +159,9 @@ saat ini. Tujuannya agar AI agent memahami alur sebelum mengubah apa pun. Aturan
     memastikan file ada dan `0600`.
 11. Watcher/layanan mulai: `NotificationWatcher`, `PowerProfileWatcher`, `BluetoothWatcher`,
     `CapsLockWatcher` (enabled jika `prefs.show.levels`), `CameraWatcher` (enabled jika
-    `prefs.show.privacy`), `FullScreenWatcher` (enabled true, `screenName` dari `root.screen.name`),
-    `PanelShortcut`, `JobWatcher` (enabled `prefs.show.jobs`), `UpdatesWatcher` (enabled kondisi
+    `prefs.show.privacy`), `FullScreenWatcher` (enabled true, `screenName` dari `root.screen.name`
+    sehingga mengikuti monitor terpilih), `Screens` (singleton pemantau monitor), `PanelShortcut`,
+    `JobWatcher` (enabled `prefs.show.jobs`), `UpdatesWatcher` (enabled kondisi
     tab/idle), `MprisPlayers`, `SoundSource`, `SystemStatus` (refresh awal), `SystemStats` (malas),
     timer lokal seperti refresh baterai 20 detik, cek edit mode 1 detik.
 
@@ -201,9 +209,31 @@ saat ini. Tujuannya agar AI agent memahami alur sebelum mengubah apa pun. Aturan
 - Saat fullscreen di layar island (`FullScreenWatcher.active`) dan mode `idle`/`compact`/`peek`,
   `Island.tucked` true → pill menyusut jadi sliver tinggi 0 di tepi atas; alert tetap bisa tumbuh
   sesuai gating fullscreen.
-- Layar ditentukan sekali di `main.cpp` dari `QGuiApplication::primaryScreen()`; `FullScreenWatcher`
-  membandingkan `output` laporan KWin dengan `screenName` (`root.screen.name`) agar fullscreen di
-  monitor lain tidak menutupi island.
+- **Pemilihan monitor (`Screens`)**: `Main.qml` memanggil `Screens.apply(root, prefs.display.screen)`
+  saat `Component.onCompleted`, saat `prefs.display.screen` berubah, dan saat
+  `Screens.screensChanged` (hotplug/perubahan primer/resolusi). `Screens` adalah singleton Qt/QML
+  yang memantau `QGuiApplication::screenAdded`, `screenRemoved`, `primaryScreenChanged`, dan
+  `QScreen::geometryChanged` lalu menggabungkan refresh lewat `QTimer::singleShot(0)` (tanpa polling,
+  tanpa timer berkala); daftar `screens` berisi `{ name, model, width, height, primary }` yang
+  diurutkan berdasarkan nama konektor. `resolve(preferred, available, primary)` memilih nama
+  monitor tersimpan bila masih ada, jika tidak kembali ke primary, lalu monitor pertama;
+  `prefs.display.screen` (`""` = otomatis/primer) disimpan di grup `display` QSettings dan ikut
+  di-reset.
+- `Screens.applyToWindow()` memasang `QWindow::setScreen(target)` dan `LayerShellQt::Window::setScreen(target)`.
+  Layer-shell memilih `wl_output` hanya saat `zwlr_layer_surface_v1` dibuat di konstruktor
+  `QWaylandLayerSurface`, jadi bila window terlihat dan target berubah, window di-hide (Qt
+  menghancurkan shell surface) lalu di-show lagi untuk membuat surface baru pada monitor target.
+  Bila window dan layer sudah di target, fungsi ini no-op. `LayerShellQt::Window::setCloseOnDismissed(false)`
+  mencegah `QWindow::close()` saat compositor mengirim event `closed` karena output hilang,
+  sehingga `screensChanged` berikutnya dapat me-remap island. `FullScreenWatcher` membandingkan
+  `output` laporan KWin dengan `screenName` (`root.screen.name`) yang otomatis mengikuti monitor
+  terpilih, agar fullscreen di monitor lain tidak menutupi island.
+- **Display page di Settings**: `SettingsWindow` menerima `screenList: Screens.screens` dari
+  `Main.qml` (dapat diinjeksi di test) dan menampilkan ComboBox `monitorPicker` berisi opsi
+  otonom dari `logic.js` (`screenChoices`, `screenConnected`): **Primary display (automatic)**
+  lalu setiap monitor dengan nama konektor, model, resolusi, dan penanda primary Qt. Pilihan
+  disimpan ke `prefs.display.screen`; jika monitor terpilih tidak ada di daftar, ComboBox kembali
+  ke opsi otomatis dan label `monitorMissing` menjelaskan fallback tanpa menghapus preferensi.
 
 ---
 
@@ -421,6 +451,8 @@ setting asli pengguna **tidak boleh hilang**.
     tidak menutup panel);
   - menjaga island tetap di atas panel dock lain di stacking order (`keepIslandOnTop`).
 - `FullScreenWatcher.update()`: `active = m_fullScreen && (screenName empty || output == screenName)`.
+  `screenName` di-bind ke `root.screen.name`, jadi saat island dipindah monitor lewat `Screens`,
+  watcher otomatis memantau monitor baru.
 - Unload saat disabled/destruct: `unloadScript`, unregister object/service.
 - `FullScreenWatcher.switched` → `Main.qml` menutup panel (`island.open = false`).
 - `WindowActivator`: memakai `org.kde.KWin` `/Scripting` `loadScript` dengan file script unik
@@ -669,7 +701,7 @@ MAC tervalidasi; connect/disconnect memakai D-Bus BlueZ.
     -p WorkingDirectory=/home/raihan/Workspace/coders/plasma-dynamic-island \
     ctest --test-dir build --output-on-failure
   ```
-  Hasil acuan terakhir (2026-12-18): **16/16 passed** (qml ~79 detik, total ~81 detik).
+  Hasil acuan terakhir (2026-12-21): **16/16 passed** (qml ~85 detik, total ~88 detik).
 
 ---
 
@@ -678,8 +710,11 @@ MAC tervalidasi; connect/disconnect memakai D-Bus BlueZ.
 - Laptop CachyOS, KDE Plasma **6.8.4** Wayland, Qt **6.12.1**, KF **6.33**, CMake 4.5.1,
   GCC 16.2.1, Ninja.
 - Dua output aktif: `HDMI-A-1` 1920×1080 di (0,0), `eDP-1` 1920×1080 di (0,1080).
-  `QGuiApplication::primaryScreen()`/layar utama KDE di mesin ini adalah `eDP-1`; island
-  dipasang ke sana (window pada koordinat y=1080, x=510 untuk ukuran kanvas 900).
+  Probe 2026-12-21: `QGuiApplication::primaryScreen()` di sesi Wayland ini melaporkan `HDMI-A-1`
+  (di (0,0)), sedangkan `kscreen-doctor`/KDE menandai `eDP-1` sebagai priority 1 (primary KDE).
+  Kode memakai `QGuiApplication::primaryScreen()` sebagai default "Primary display (automatic)",
+  sama dengan perilaku sebelum fitur pilihan monitor; memilih `eDP-1` di **Settings → Display**
+  mem-pin island ke layar laptop. Jangan berasumsi Qt primary selalu sama dengan primary KDE.
 - Instalasi user-level di `~/.local` (bukan `/usr`):
   - `/home/raihan/.local/bin/dynamic-island`
   - `/home/raihan/.local/share/applications/dynamic-island.desktop`

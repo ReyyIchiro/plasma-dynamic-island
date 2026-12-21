@@ -43,6 +43,20 @@ Window {
 
     BlurSettings { id: blurSettings }
 
+    // Moves the window and its layer surface to the chosen monitor, or the primary display when
+    // none is chosen. Also runs on hotplug so a disconnected choice falls back until it returns.
+    function applyScreen() {
+        Screens.apply(root, prefs.display.screen)
+    }
+    Connections {
+        target: prefs.display
+        function onScreenChanged() { root.applyScreen() }
+    }
+    Connections {
+        target: Screens
+        function onScreensChanged() { root.applyScreen() }
+    }
+
     SettingsWindow {
         id: settingsWindow
         prefs: prefs
@@ -50,6 +64,7 @@ Window {
         prayerPlace: prayerTimes.place
         appConfig: AppConfig
         blur: blurSettings
+        screenList: Screens.screens
         onTourRequested: {
             settingsWindow.close()
             island.startTour()
@@ -770,6 +785,8 @@ Window {
     }
 
     Component.onCompleted: {
+        // Pick the saved monitor (or the primary display) before main.cpp shows the window.
+        applyScreen()
         // The first To-Do version's list, moved over once.
         todoStore.importLegacy()
         updateInputRegion()

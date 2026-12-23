@@ -1,7 +1,9 @@
 #include "systemstatus.h"
+#include "wallclock.h"
 
 #include <QDir>
 #include <QFile>
+#include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QTest>
 
@@ -196,6 +198,53 @@ private Q_SLOTS:
         QCOMPARE(SystemStatus::dndUntilActive(QStringLiteral("2026-10-23T16:00:00"), now), true);
         QCOMPARE(SystemStatus::dndUntilActive(QStringLiteral("2026-10-23T14:00:00"), now), false);
         QCOMPARE(SystemStatus::dndUntilActive(QString(), now), false);
+    }
+
+    void testWallClockResyncAndActivation()
+    {
+        WallClock clock;
+        QCOMPARE(clock.intervalMs(), 15000);
+        QVERIFY(!clock.isActive());
+        QSignalSpy ticks(&clock, &WallClock::tick);
+        QSignalSpy active(&clock, &WallClock::activeChanged);
+
+        clock.resync();
+        QCOMPARE(ticks.count(), 0);
+
+        clock.setActive(true);
+        QVERIFY(clock.isActive());
+        QCOMPARE(active.count(), 1);
+        QCOMPARE(ticks.count(), 1);
+
+        clock.setActive(true);
+        QCOMPARE(active.count(), 1);
+        QCOMPARE(ticks.count(), 1);
+
+        clock.resync();
+        QCOMPARE(ticks.count(), 2);
+
+        clock.setActive(false);
+        QVERIFY(!clock.isActive());
+        QCOMPARE(active.count(), 2);
+        clock.resync();
+        QCOMPARE(ticks.count(), 2);
+    }
+
+    void testWallClockTicksOnlyWhileActive()
+    {
+        WallClock clock;
+        clock.setIntervalMs(20);
+        QCOMPARE(clock.intervalMs(), 20);
+        QSignalSpy ticks(&clock, &WallClock::tick);
+
+        clock.setActive(true);
+        QTRY_VERIFY_WITH_TIMEOUT(ticks.count() >= 3, 1000);
+
+        clock.setActive(false);
+        QTest::qWait(30);
+        const int stopped = ticks.count();
+        QTest::qWait(100);
+        QCOMPARE(ticks.count(), stopped);
     }
 };
 

@@ -127,6 +127,8 @@ Item {
     property bool panelDate: true
     property bool hour12: false
     property var now: () => new Date()
+    // Event-loop clock singleton injected by Main.qml; tests can pass a ticking stand-in.
+    property var wallClock: null
     property int battery: -1
     property bool charging: false
     // For the battery ring's tooltip.
@@ -344,9 +346,12 @@ Item {
     Behavior on height { NumberAnimation { duration: island.tucked ? 260 : 350; easing.type: island.tucked ? Easing.InCubic : Easing.OutBack; easing.overshoot: 1.2 } }
 
     // The position timer only runs while playing, so fetch once on open.
+    // The idle glance always starts current, even when it was opened from the panel.
     onModeChanged: {
         if ((mode === "open" || mode === "peek") && player && player.updatePosition)
             player.updatePosition()
+        if (mode === "idle")
+            refreshGlance()
         // Whether the cover was on the pill just before the panel opened, for its flight in.
         if (mode !== "open" && mode !== "alert")
             musicWasShown = musicShown
@@ -360,11 +365,24 @@ Item {
     HoverHandler { id: hover }
 
     // Keeps the clock and "in N min" current; cheap enough not to align to the minute.
-    Timer {
-        interval: 15000
-        repeat: true
-        running: island.mode === "idle" && island.idleMode === "glances"
-        onTriggered: island.refreshGlance()
+    // WallClock is a C++ event-loop timer, not Qt Quick's render-driven Timer, so it still
+    // catches up after the surface was hidden, remapped, or the machine woke from sleep.
+    readonly property bool wantsWallClock: (mode === "idle" && idleMode === "glances" && !tucked) || open
+    Binding {
+        target: island.wallClock
+        property: "active"
+        value: island.wantsWallClock
+        when: island.wallClock !== null
+    }
+    Connections {
+        target: island.wallClock
+        ignoreUnknownSignals: true
+        function onTick() {
+            if (island.mode === "idle" && island.idleMode === "glances")
+                island.refreshGlance()
+            if (panelLoader.item)
+                panelLoader.item.refreshClock()
+        }
     }
     Connections {
         target: island.calendar && island.calendar.changed ? island.calendar : null

@@ -162,7 +162,24 @@ Semua perubahan lokal ditulis dalam commit terpisah di atas upstream. Ringkasnya
      ditutup. Karena popup dirender di window overlay di luar item tree `Island`, hover popup
      diekspor lewat `popupHovered` dan digabung ke `Island.hovered`; panel tetap terbuka selama
      kursor berada di popup dan baru menutup setelah kursor meninggalkan area island/popup.
-8. **Test**: `tests/cpp/tst_instanceguard.cpp` dan `tests/cpp/tst_wifinetworks.cpp` baru; test
+8. **Jam glance idle dan panel memakai event-loop timer** (`src/wallclock.{h,cpp}`,
+   `qml/Island.qml`, `qml/HomePanel.qml`, `qml/Main.qml`)
+   - Sebelumnya glance idle memakai `Timer` QML 15 detik dan panel punya `Timer` QML 10 detik.
+     Keduanya mengikuti animation driver Qt Quick; saat surface LayerShell tersembunyi/dipetakan
+     ulang (placeholder screen setelah monitor dicabut atau resume) render loop berhenti dan timer
+     bisa membeku, sehingga glance menampilkan jam lama (`14:54` saat sudah `14:57`) sementara panel
+     yang baru dibuka membuat `new Date()` segar.
+   - Singleton C++ `WallClock` memakai `QTimer` event loop utama (15 detik, `Qt::CoarseTimer`) dan
+     properti `active`; timer hanya hidup saat glance idle terlihat atau panel terbuka, berhenti
+     saat tersembunyi/idle animation, dan memancarkan `tick()` segera saat menjadi aktif,
+     `resync()`, aplikasi kembali `ApplicationActive`, atau `Main.applyScreen()` selesai memetakan
+     ulang surface. `Island` mem-bind `wallClock.active` ke kebutuhannya, me-refresh glance saat
+     kembali ke mode `idle`, dan meneruskan `tick()` ke `HomePanel.refreshClock()`. `Main.qml`
+     menginjeksi `WallClock` ke `Island`; test QML menginjeksi fake `{ active, tick(), resync() }`.
+   - Test QML `test_idle_glance_follows_wall_clock`, `test_returning_to_idle_refreshes_glance`,
+     `test_wall_clock_active_only_while_needed`, `test_panel_clock_follows_wall_clock` dan test C++
+     `testWallClockResyncAndActivation`, `testWallClockTicksOnlyWhileActive` ditambahkan.
+9. **Test**: `tests/cpp/tst_instanceguard.cpp` dan `tests/cpp/tst_wifinetworks.cpp` baru; test
    PlasmaSettings (pilihan pengguna, pemulihan setelah "crash", OSD yang sudah off), test
    permission folder/file, test quoting autostart, test `PowerProfileWatcher`, test
    `WifiNetworks` (validasi password/keamanan, settings, dedup, error, format wire D-Bus), test
@@ -171,7 +188,8 @@ Semua perubahan lokal ditulis dalam commit terpisah di atas upstream. Ringkasnya
    test QML opsi monitor & status koneksi (`logic.js`), persistensi/reset `Prefs.display.screen`,
    dan ComboBox monitor di Settings (pilihan, fallback monitor hilang, pemulihan saat monitor
    kembali); test QML untuk ukuran/isi alert `profile`, popup Wi-Fi/Bluetooth, tombol cepat, dan
-   tinggi popup tanpa keluar kanvas (total 16 CTest target, 24 file QML, 15 test C++).
+   tinggi popup tanpa keluar kanvas; test QML glance/panel clock mengikuti `WallClock` dan test C++
+   aktivasi/resync/periodik `WallClock` (total 16 CTest target, 24 file QML, 15 test C++).
 
 ## 3. Build, test, dan install lokal
 

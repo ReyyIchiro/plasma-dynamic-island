@@ -47,6 +47,8 @@ Window {
     // none is chosen. Also runs on hotplug so a disconnected choice falls back until it returns.
     function applyScreen() {
         Screens.apply(root, prefs.display.screen)
+        // A remapped layer-shell surface may have paused Qt Quick's timers for a while.
+        WallClock.resync()
     }
     Connections {
         target: prefs.display
@@ -581,6 +583,7 @@ Window {
         y: 6 * island.pillAmount
         pill: prefs.style.look === "pill"
         palette.accent: prefs.style.accent
+        wallClock: WallClock
         player: source.player
         playerChoices: source.choices
         onPlayerPicked: p => source.pin(p)

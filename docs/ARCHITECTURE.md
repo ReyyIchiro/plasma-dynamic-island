@@ -54,6 +54,7 @@ saat ini. Tujuannya agar AI agent memahami alur sebelum mengubah apa pun. Aturan
 | `src/plasmasettings.{h,cpp}` | Singleton `PlasmaSettings`: snapshot/tulis/restore OSD + popup Plasma lewat recovery state `plasma-state.json` |
 | `src/inputregion.{h,cpp}` | Singleton `InputRegion`: mask input Qt Wayland, keyboard interactivity LayerShellQt, layer Top/Overlay, blur KWin rounded region |
 | `src/screens.{h,cpp}` | Singleton `Screens`: daftar monitor terhubung (deteksi hotplug event-driven), `resolve()`/`describe()`, `applyToWindow()` memindahkan window + layer-shell ke monitor pilihan/default primer |
+| `src/wallclock.{h,cpp}` | Singleton `WallClock`: `QTimer` event loop 15 detik untuk jam glance/panel; properti `active` menyalakan/menghentikan timer, `resync()` memaksa refresh segera setelah surface dipetakan ulang, aplikasi kembali aktif, atau panel/glance kembali tampil |
 
 ### 3.2 Tipe C++ untuk QML (semuanya terdaftar di `qt_add_qml_module`)
 
@@ -87,9 +88,9 @@ saat ini. Tujuannya agar AI agent memahami alur sebelum mengubah apa pun. Aturan
 
 | File | Peran |
 |---|---|
-| `qml/Main.qml` | Composition root: root `Window` transparan `900×460` sebagai kanvas; membuat semua sumber/watcher (termasuk `WifiNetworks` dan `BluetoothWatcher`), `Prefs`, `SettingsWindow`; mendefinisikan `applyScreen()` (`Screens.apply`) beserta `Connections` ke `prefs.display.screen`/`Screens.screensChanged`; meneruskan `screenList: Screens.screens` ke `SettingsWindow`; mendefinisikan `root.alert()`, `queueAlert()`, `urgentAlert()`, `flushAlerts()`, timer berkala, koneksi D-Bus/sistem; mem-bind `SystemStatus`/`WifiNetworks`/`BluetoothWatcher` ke `Island` |
-| `qml/Island.qml` | Visual utama notch/pill/panel: state `mode` (`idle`, `compact`, `peek`, `alert`, `menu`, `tour`, `open`), ukuran, animasi, event pointer/scroll/swipe, `showAlert()`, timer alert, mode `hiddenByUser`, tuck di fullscreen, indikator mic/camera/shelf, wiring sinyal ke Main; tinggi `open` mengikuti `HomePanel.fitHeight`/`quickPopupNeed` |
-| `qml/HomePanel.qml` | Host tab Home/Music/Timer/dll; mem-bind `status`/`wifiNetworks`/`bluetoothWatcher` ke `QuickButtons`, menghitung `quickPopupNeed`/`fitHeight`, serta meneruskan `wantsKeyboard`/`typing` dari popup |
+| `qml/Main.qml` | Composition root: root `Window` transparan `900×460` sebagai kanvas; membuat semua sumber/watcher (termasuk `WifiNetworks` dan `BluetoothWatcher`), `Prefs`, `SettingsWindow`; mendefinisikan `applyScreen()` (`Screens.apply` + `WallClock.resync()`) beserta `Connections` ke `prefs.display.screen`/`Screens.screensChanged`; meneruskan `screenList: Screens.screens` ke `SettingsWindow`; mendefinisikan `root.alert()`, `queueAlert()`, `urgentAlert()`, `flushAlerts()`, timer berkala, koneksi D-Bus/sistem; mem-bind `SystemStatus`/`WifiNetworks`/`BluetoothWatcher`/`WallClock` ke `Island` |
+| `qml/Island.qml` | Visual utama notch/pill/panel: state `mode` (`idle`, `compact`, `peek`, `alert`, `menu`, `tour`, `open`), ukuran, animasi, event pointer/scroll/swipe, `showAlert()`, timer alert, mode `hiddenByUser`, tuck di fullscreen, indikator mic/camera/shelf, wiring sinyal ke Main; tinggi `open` mengikuti `HomePanel.fitHeight`/`quickPopupNeed`; `wallClock` yang diinjeksi hanya aktif saat glance idle terlihat atau panel `open` dan meneruskan `tick()` ke glance/`HomePanel.refreshClock()` |
+| `qml/HomePanel.qml` | Host tab Home/Music/Timer/dll; mem-bind `status`/`wifiNetworks`/`bluetoothWatcher` ke `QuickButtons`, menghitung `quickPopupNeed`/`fitHeight`, meneruskan `wantsKeyboard`/`typing` dari popup; jam/date panel diperbarui lewat `refreshClock()` dari `Island` |
 | `qml/QuickButtons.qml` | Tombol cepat Battery/Volume/Wi-Fi/Bluetooth/DND/Awake/Screenshot/Lock; klik kiri Wi-Fi/Bluetooth membuka popup daftar, klik kanan toggle radio lewat `SystemStatus`; `status`/backend dapat diinjeksi untuk test; mengekspos `popupBottom` agar panel memberi ruang |
 | `qml/WifiPopup.qml` | Popup daftar jaringan Wi-Fi: radio + scan/refresh di header, baris connected/saved/security/sinyal, connect/disconnect, form password inline (`TextInput` echoMode Password) yang meminta keyboard Island dan dibuang saat popup ditutup, error terbatas 4 baris, list maks 220 px |
 | `qml/BluetoothDevices.qml` | Popup daftar perangkat Bluetooth: radio + scan di header, baris connected/paired/available dengan battery/RSSI, tombol Pair/Connect/Disconnect, indikator sibuk, hint adapter mati/tidak ada, error terbatas 4 baris, list maks 220 px |
@@ -150,7 +151,7 @@ saat ini. Tujuannya agar AI agent memahami alur sebelum mengubah apa pun. Aturan
 8. `window->show()`, masuk event loop Qt.
 9. QML `Main.qml` `Component.onCompleted`:
    - `applyScreen()` → `Screens.apply(root, prefs.display.screen)` (memasang screen window +
-     layer sebelum `main.cpp` memanggil `show()`);
+     layer sebelum `main.cpp` memanggil `show()`), lalu `WallClock.resync()`;
    - `todoStore.importLegacy()` (migrasi sekali);
    - `PlasmaSettings.setOsdEnabled(!prefs.show.levels)`;
    - `PlasmaSettings.setPopupsEnabled(!prefs.show.notifications)`;
@@ -247,8 +248,8 @@ saat ini. Tujuannya agar AI agent memahami alur sebelum mengubah apa pun. Aturan
   `TodoStore`, `NotificationLog`, `NotificationHistory`, `NotificationWatcher`, `PowerProfileWatcher`,
   `WifiNetworks`, `BluetoothWatcher`, `JobWatcher` + `JobsModel`, watcher lain, `PanelShortcut`,
   `FullScreenWatcher`, `PlayerSource`, `LyricsSource`, `PrayerSource`, `WeatherSource`,
-  `UpdatesWatcher`, `CalendarSource`, dll.
-- Sumber itu di-bind ke `Island` (lebar, tinggi, tema, prefs, data, `status`/`wifiNetworks`/
+  `UpdatesWatcher`, `CalendarSource`, `WallClock`, dll.
+- Sumber itu di-bind ke `Island` (lebar, tinggi, tema, prefs, data, `wallClock`, `status`/`wifiNetworks`/
   `bluetoothWatcher`) dan ke `SettingsWindow`.
 - `Main.qml` juga memegang:
   - `root.alert(a, ms)` — satu-satunya gerbang masuk alert ke pill tertutup;
@@ -280,6 +281,13 @@ saat ini. Tujuannya agar AI agent memahami alur sebelum mengubah apa pun. Aturan
   `island.hovered`.
 - Membuka panel (`open`) menghapus `alert` dan `menuOpen`; menutup panel reset `openedByKeyboard`,
   `touched`, `requestedTab`.
+- **Jam (`WallClock`):** `Island.wallClock` (singleton C++ di `Main.qml`, fake di test) hanya
+  aktif saat `(mode === "idle" && idleMode === "glances" && !tucked) || open`. Bind `active`
+  menyalakan `QTimer` 15 detik dan langsung memancarkan `tick()` saat aktif kembali; handler
+  `tick()` me-refresh glance saat idle dan memanggil `HomePanel.refreshClock()` saat panel ada.
+  Perpindahan mode ke `idle` juga memanggil `refreshGlance()` agar tidak menunggu tick, dan
+  `Main.applyScreen()` memanggil `WallClock.resync()` setelah surface LayerShell dipetakan ulang.
+  Saat tidak dibutuhkan timer berhenti total; tidak ada `Timer` QML glance/panel lagi.
 
 ### 6.3 Quick buttons: Wi-Fi dan Bluetooth
 
@@ -598,6 +606,8 @@ MAC tervalidasi; connect/disconnect memakai D-Bus BlueZ.
     membuang hasil lama, timeout permintaan.
   - `NotificationWatcher`: koneksi monitor hanya menerima `Notify` + reply, bukan semua lalu lintas.
   - `PowerProfileWatcher`: monitor hanya satu method call OSD.
+  - `WallClock`: satu `QTimer` event loop 15 detik yang hanya aktif saat glance idle terlihat
+    atau panel terbuka; berhenti saat `tucked`/idle animation/tertutup, tidak polling.
   - `WifiNetworks`: langganan D-Bus, refresh/scan, dan cache profil hanya hidup saat popup Wi-Fi
     terbuka (`setActive`); scan di-coalesce dan daftar AP dibatasi 96 path; tidak ada polling.
   - `BluetoothWatcher`: daftar perangkat memakai `GetManagedObjects` + refresh di-coalesce 120 ms;

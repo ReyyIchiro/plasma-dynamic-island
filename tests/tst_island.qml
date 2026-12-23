@@ -103,6 +103,16 @@ Item {
         }
     }
 
+    // Stand-in for the C++ wall clock: ticks without Qt Quick's animation timer.
+    Component {
+        id: wallClockFake
+        QtObject {
+            property bool active: false
+            signal tick()
+            function resync() {}
+        }
+    }
+
     TestCase {
         name: "Island"
         when: windowShown
@@ -227,6 +237,52 @@ Item {
             island.refreshGlance()
             compare(findChild(island, "glanceTime").text, "16:35")
             compare(findChild(island, "glanceWeather").text, "32°")
+        }
+
+        function test_idle_glance_follows_wall_clock() {
+            const wallClock = createTemporaryObject(wallClockFake, stage)
+            const island = createTemporaryObject(islandComp, stage, { player: null, cycleInterval: 200, wallClock: wallClock })
+            let at = new Date(2026, 9, 23, 16, 35)
+            island.now = () => at
+            island.refreshGlance()
+            compare(findChild(island, "glanceTime").text, "16:35")
+            at = new Date(2026, 9, 23, 16, 36)
+            wallClock.tick()
+            compare(findChild(island, "glanceTime").text, "16:36")
+        }
+
+        function test_returning_to_idle_refreshes_glance() {
+            const wallClock = createTemporaryObject(wallClockFake, stage)
+            const island = createTemporaryObject(islandComp, stage, { player: null, cycleInterval: 200, wallClock: wallClock })
+            let at = new Date(2026, 9, 23, 16, 35)
+            island.now = () => at
+            island.refreshGlance()
+            compare(findChild(island, "glanceTime").text, "16:35")
+            mouseMove(island, 10, 10)
+            mouseClick(island, 10, 10)
+            tryCompare(island, "mode", "open")
+            at = new Date(2026, 9, 23, 16, 48)
+            island.open = false
+            tryCompare(island, "mode", "idle")
+            compare(findChild(island, "glanceTime").text, "16:48")
+        }
+
+        function test_wall_clock_active_only_while_needed() {
+            const wallClock = createTemporaryObject(wallClockFake, stage)
+            const island = createTemporaryObject(islandComp, stage, { player: null, cycleInterval: 200, wallClock: wallClock })
+            tryCompare(wallClock, "active", true)
+            island.idleMode = "animation"
+            tryCompare(wallClock, "active", false)
+            island.open = true
+            tryCompare(wallClock, "active", true)
+            island.open = false
+            tryCompare(wallClock, "active", false)
+            island.idleMode = "glances"
+            tryCompare(wallClock, "active", true)
+            island.hiddenByUser = true
+            tryCompare(wallClock, "active", false)
+            island.hiddenByUser = false
+            tryCompare(wallClock, "active", true)
         }
 
         function test_idle_shows_pending_updates() {
@@ -1648,6 +1704,20 @@ Item {
             compare(findChild(island, "panelDate").visible, true)
             island.panelDate = false
             compare(findChild(island, "panelDate").visible, false)
+        }
+
+        function test_panel_clock_follows_wall_clock() {
+            const wallClock = createTemporaryObject(wallClockFake, stage)
+            let at = new Date(2026, 9, 23, 9, 5)
+            const island = createTemporaryObject(islandComp, stage, { player: null, cycleInterval: 200, wallClock: wallClock, now: () => at })
+            mouseMove(island, 10, 10)
+            mouseClick(island, 10, 10)
+            tryCompare(island, "open", true)
+            tryCompare(island, "height", island.size.h)
+            compare(findChild(island, "panelTime").text, "09:05")
+            at = new Date(2026, 9, 23, 9, 6)
+            wallClock.tick()
+            compare(findChild(island, "panelTime").text, "09:06")
         }
 
         function test_only_open_tab_shows_name() {

@@ -24,6 +24,37 @@ Log perubahan fork pribadi `ReyyIchiro/plasma-dynamic-island` (di atas upstream
 
 ---
 
+## 2026-12-23 — fix: drive the idle glance and panel clock from an event-loop timer
+
+- **Perubahan:** singleton C++/QML baru `WallClock` (`src/wallclock.{h,cpp}`, terdaftar di
+  `qt_add_qml_module` dan `tst_systemstatus`) memakai `QTimer` event loop 15 detik
+  (`Qt::CoarseTimer`) dengan properti `active`; timer hanya hidup saat glance idle terlihat atau
+  panel terbuka, berhenti saat tersembunyi/tucked/idle animation, memancarkan `tick()` segera
+  saat menjadi aktif atau `resync()`, dan melakukan `resync()` saat aplikasi kembali aktif atau
+  `Main.qml` memetakan ulang layar. `qml/Island.qml` menerima `wallClock` lewat injeksi (test
+  memakai fake), melepas `Timer` glance QML, me-refresh glance saat kembali ke mode `idle`, dan
+  meneruskan `tick()` ke `HomePanel.refreshClock()`; `qml/HomePanel.qml` melepas `Timer` 10 detik
+  sendiri. `qml/Main.qml` mengikat `Island.wallClock: WallClock` dan memanggil
+  `WallClock.resync()` setelah `Screens.apply`. Test baru: QML
+  `test_idle_glance_follows_wall_clock`, `test_returning_to_idle_refreshes_glance`,
+  `test_wall_clock_active_only_while_needed`, `test_panel_clock_follows_wall_clock`; C++
+  `testWallClockResyncAndActivation`, `testWallClockTicksOnlyWhileActive`.
+- **Alasan/dampak:** `Timer` QML berjalan di atas animation driver; saat render loop/surface
+  berhenti sementara (mis. pindah ke placeholder screen atau resume) glance idle bisa tertinggal
+  beberapa menit sementara panel yang baru dibuat segar. `QTimer` C++ tetap mengikuti event loop
+  utama, sehingga jam idle dan panel tetap akurat; gating tetap membatasi timer ke fitur yang
+  terlihat (1 tick/15 detik), bukan polling. Tidak ada perubahan config, data pengguna, D-Bus,
+  atau identitas upstream.
+- **Dokumen diperbarui:** `docs/ARCHITECTURE.md`, `FORK.md`, `docs/CHANGELOG.md`.
+- **Verifikasi:** sebelum fix, 3 test QML regresi baru gagal pada kode lama; setelah fix
+  `systemd-run --user ... ctest --test-dir build --output-on-failure` **16/16 passed** (qml
+  91,47 dtk, total 94,26 dtk) termasuk `testWallClock...`; build RelWithDebInfo dan install ulang
+  setelah stop unit autostart, start lagi: service `active/running` (MainPID 255920), journal
+  `-p warning` kosong, D-Bus `io.github.alnyz.DynamicIsland` milik PID 255920, `[OSD] Enabled=false`,
+  `plasma-state.json` mode `600`; sampel CPU 15 dtk setelah startup 91,48 ms (0,609%).
+
+---
+
 ## 2026-12-21 — feat: choose which monitor shows the island
 
 - **Perubahan:** singleton C++/QML baru `Screens` (`src/screens.{h,cpp}`, terdaftar di

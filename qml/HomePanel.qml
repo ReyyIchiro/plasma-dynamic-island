@@ -203,14 +203,8 @@ Item {
     signal settingsRequested()
     property var now: () => new Date()
     property date clock: now()
+    // Driven by Island's WallClock while the panel is up.
     function refreshClock() { clock = now() }
-
-    Timer {
-        interval: 10000
-        repeat: true
-        running: panel.visible
-        onTriggered: panel.refreshClock()
-    }
 
     // Centred in the gap between the tabs and the buttons, since the panel may hold no clock.
     Row {

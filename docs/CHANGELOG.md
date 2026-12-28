@@ -24,6 +24,40 @@ Log perubahan fork pribadi `ReyyIchiro/plasma-dynamic-island` (di atas upstream
 
 ---
 
+## 2026-12-28 — feat: redesign notification alerts and history
+
+- **Perubahan:** `qml/AlertView.qml` merancang ulang alert `notification` dalam ukuran tetap
+  400 × 64 / 400 × 100: tile ikon aplikasi 38 px ber-radius 11 dengan tint dan border halus,
+  baris nama aplikasi (`notificationApp`, objectName baru) + `now`, judul (`alertTitle`) dan
+  isi (`alertBody`, objectName baru), penanda urgensi merah (`notificationUrgencyDot`) dan
+  border merah saat `urgency >= 2`, divider (`notificationDivider`), serta tombol aksi pill
+  28 px (`notificationButtons`/`notificationButtonN`) yang sejajar kolom teks.
+  `qml/NotificationsTab.qml` kini memakai header dengan judul lebih besar, badge `notifHeader`
+  berwarna amber untuk item baru / netral untuk `all seen`, tombol pill `notifClear` setinggi
+  30 px dengan ikon `edit-clear-all-symbolic`, kartu aplikasi dua kolom ber-radius 18 dengan
+  tile ikon 28 px/name/badge jumlah, baris 54 px ber-hover dengan tombol hapus 22 px
+  (`notifRemove`) saat hover, dan empty state `notifEmpty` dengan bubble ikon + subtitle.
+  Warna amber memakai `newColor` (`#ffb340` gelap, `#9a5b00` terang) agar kontras di kedua
+  tema. Semua sinyal (`openRequested`/`removeRequested`/`clearRequested`) dan objectName
+  yang diuji test lama dipertahankan. Test QML baru:
+  `test_notification_shows_app_and_urgency` di `tests/tst_island.qml` dan
+  `test_clear_button_affordance` di `tests/tst_notificationstab.qml`.
+- **Alasan/dampak:** alert notifikasi sebelumnya hanya ikon kecil + teks tanpa identitas
+  aplikasi yang jelas, dan tab riwayat padat dengan tombol Clear all kecil serta pemisah kartu
+  yang lemah. Tampilan baru memperjelas hierarki aplikasi/urgensi dan membuat aksi riwayat
+  lebih mudah ditemukan tanpa mengubah ukuran alert, perilaku klik/aksi, sinyal, skema data,
+  C++/D-Bus, config, atau identitas upstream. Tidak ada install/restart unit live atau
+  perubahan config/data pengguna pada iterasi ini.
+- **Dokumen diperbarui:** `docs/ARCHITECTURE.md`, `README.md`, `FORK.md`, `docs/CHANGELOG.md`.
+- **Verifikasi:** `cmake --build build -j$(nproc)` lulus; CTest lewat
+  `systemd-run --user --wait --pipe --collect -q -p WorkingDirectory=... ctest --test-dir build --output-on-failure`
+  **16/16 lulus** (qml 107,07 dtk, total 110,15 dtk); targeted offscreen
+  `tst_notificationstab.qml` **9/9 lulus** (403 ms) dan `tst_island.qml` **150/150 lulus**
+  (74,82 dtk); preview offscreen terang/gelap dirender untuk pemeriksaan visual. Tidak ada uji
+  live di sesi KDE/Plasma nyata.
+
+---
+
 ## 2026-12-23 — fix: drive the idle glance and panel clock from an event-loop timer
 
 - **Perubahan:** singleton C++/QML baru `WallClock` (`src/wallclock.{h,cpp}`, terdaftar di

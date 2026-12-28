@@ -109,27 +109,84 @@ Item {
     }
 
     Item {
+        id: notificationAlert
+        objectName: "notificationAlert"
         visible: view.a.kind === "notification"
         anchors.fill: parent
-        anchors.margins: 14
-        anchors.topMargin: 12
-        // The buttons take the bottom row.
-        anchors.bottomMargin: view.hasButtons ? 48 : 14
-        Kirigami.Icon {
-            id: appIcon
-            anchors.verticalCenter: parent.verticalCenter
-            width: 32
-            height: 32
-            source: view.a.icon || "preferences-desktop-notification-symbolic"
-            fallback: "preferences-desktop-notification-symbolic"
+        anchors.leftMargin: 14
+        anchors.rightMargin: 14
+        anchors.topMargin: 8
+
+        readonly property bool critical: (view.a.urgency || 0) >= 2
+
+        Rectangle {
+            id: appTile
+            objectName: "notificationIconTile"
+            anchors.left: parent.left
+            anchors.verticalCenter: textColumn.verticalCenter
+            width: 38
+            height: 38
+            radius: 11
+            color: Qt.rgba(palette.windowText.r, palette.windowText.g, palette.windowText.b, 0.07)
+            border.width: 1
+            border.color: notificationAlert.critical
+                          ? Qt.rgba(1, 0.42, 0.42, 0.55)
+                          : Qt.rgba(palette.windowText.r, palette.windowText.g, palette.windowText.b, 0.12)
+            Kirigami.Icon {
+                anchors.centerIn: parent
+                width: 23
+                height: 23
+                source: view.a.icon || "preferences-desktop-notification-symbolic"
+                fallback: "preferences-desktop-notification-symbolic"
+            }
+            Rectangle {
+                objectName: "notificationUrgencyDot"
+                visible: notificationAlert.critical
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.rightMargin: -3
+                anchors.topMargin: -3
+                width: 10
+                height: 10
+                radius: 5
+                color: "#ff6b6b"
+                border.width: 2
+                border.color: palette.window
+            }
         }
         Column {
-            anchors.left: appIcon.right
+            id: textColumn
+            anchors.left: appTile.right
             anchors.leftMargin: 12
-            anchors.right: nowText.left
-            anchors.rightMargin: 10
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 2
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.topMargin: 1
+            spacing: 1
+            Item {
+                width: parent.width
+                height: 11
+                Text {
+                    objectName: "notificationApp"
+                    anchors.left: parent.left
+                    anchors.right: nowText.left
+                    anchors.rightMargin: 8
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: view.a.app || ""
+                    color: palette.placeholderText
+                    font.pixelSize: 10
+                    font.weight: Font.DemiBold
+                    elide: Text.ElideRight
+                }
+                Text {
+                    id: nowText
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "now"
+                    color: palette.mid
+                    font.pixelSize: 10
+                    font.features: { "tnum": 1 }
+                }
+            }
             Text {
                 objectName: "alertTitle"
                 width: parent.width
@@ -140,6 +197,7 @@ Item {
                 elide: Text.ElideRight
             }
             Text {
+                objectName: "alertBody"
                 visible: text !== ""
                 width: parent.width
                 text: view.a.body || ""
@@ -148,39 +206,51 @@ Item {
                 elide: Text.ElideRight
             }
         }
-        Text {
-            id: nowText
-            anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.topMargin: 2
-            text: "now"
-            color: palette.placeholderText
-            font.pixelSize: 12
-        }
+    }
+
+    Rectangle {
+        objectName: "notificationDivider"
+        visible: view.hasButtons
+        anchors.left: parent.left
+        anchors.leftMargin: 64
+        anchors.right: parent.right
+        anchors.rightMargin: 14
+        anchors.bottom: notificationButtons.top
+        anchors.bottomMargin: 5
+        height: 1
+        color: Qt.rgba(palette.windowText.r, palette.windowText.g, palette.windowText.b, 0.08)
     }
 
     Row {
+        id: notificationButtons
         objectName: "notificationButtons"
         visible: view.hasButtons
         anchors.left: parent.left
-        anchors.leftMargin: 58
+        anchors.leftMargin: 64
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 12
-        spacing: 6
+        anchors.bottomMargin: 8
+        spacing: 8
         Repeater {
             model: view.hasButtons ? view.a.buttons : []
             delegate: Rectangle {
+                id: button
                 required property var modelData
                 required property int index
                 objectName: "notificationButton" + index
-                width: Math.min(150, label.implicitWidth + 24)
-                height: 26
-                radius: 13
-                color: buttonArea.containsMouse ? Qt.rgba(palette.windowText.r, palette.windowText.g, palette.windowText.b, 0.22) : Qt.rgba(palette.windowText.r, palette.windowText.g, palette.windowText.b, 0.12)
+                width: Math.min(160, Math.max(58, label.implicitWidth + 28))
+                height: 28
+                radius: 14
+                color: buttonArea.pressed
+                       ? Qt.rgba(palette.windowText.r, palette.windowText.g, palette.windowText.b, 0.2)
+                       : buttonArea.containsMouse
+                         ? Qt.rgba(palette.windowText.r, palette.windowText.g, palette.windowText.b, 0.16)
+                         : Qt.rgba(palette.windowText.r, palette.windowText.g, palette.windowText.b, 0.1)
+                border.width: 1
+                border.color: Qt.rgba(palette.windowText.r, palette.windowText.g, palette.windowText.b, buttonArea.containsMouse ? 0.18 : 0.1)
                 Text {
                     id: label
                     anchors.centerIn: parent
-                    width: Math.min(implicitWidth, 126)
+                    width: Math.min(implicitWidth, button.width - 24)
                     text: modelData.label
                     color: palette.windowText
                     font.pixelSize: 12

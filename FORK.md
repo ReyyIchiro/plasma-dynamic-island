@@ -179,7 +179,17 @@ Semua perubahan lokal ditulis dalam commit terpisah di atas upstream. Ringkasnya
    - Test QML `test_idle_glance_follows_wall_clock`, `test_returning_to_idle_refreshes_glance`,
      `test_wall_clock_active_only_while_needed`, `test_panel_clock_follows_wall_clock` dan test C++
      `testWallClockResyncAndActivation`, `testWallClockTicksOnlyWhileActive` ditambahkan.
-9. **Test**: `tests/cpp/tst_instanceguard.cpp` dan `tests/cpp/tst_wifinetworks.cpp` baru; test
+9. **Alert dan riwayat notifikasi dirapikan** (`qml/AlertView.qml`, `qml/NotificationsTab.qml`,
+   `tests/tst_island.qml`, `tests/tst_notificationstab.qml`)
+   - Alert notifikasi kini memakai tile ikon aplikasi, nama aplikasi + `now`, judul/isi,
+     penanda merah untuk notifikasi kritis (`urgency >= 2`), divider, dan tombol aksi pill
+     setinggi 28 px; ukuran pill 400 × 64 dan 400 × 100 dengan tombol tetap sama.
+   - Tab riwayat memakai header dengan badge baru/all seen, tombol **Clear all** pill, kartu
+     aplikasi dua kolom ber-border halus dengan badge jumlah, baris yang menampilkan tombol
+     hapus saat hover, dan empty state yang lebih jelas. Object name, sinyal, dan perilaku
+     klik/hapus/clear yang diuji test lama dipertahankan; warna amber menyesuaikan tema
+     terang/gelap.
+10. **Test**: `tests/cpp/tst_instanceguard.cpp` dan `tests/cpp/tst_wifinetworks.cpp` baru; test
    PlasmaSettings (pilihan pengguna, pemulihan setelah "crash", OSD yang sudah off), test
    permission folder/file, test quoting autostart, test `PowerProfileWatcher`, test
    `WifiNetworks` (validasi password/keamanan, settings, dedup, error, format wire D-Bus), test
@@ -189,7 +199,9 @@ Semua perubahan lokal ditulis dalam commit terpisah di atas upstream. Ringkasnya
    dan ComboBox monitor di Settings (pilihan, fallback monitor hilang, pemulihan saat monitor
    kembali); test QML untuk ukuran/isi alert `profile`, popup Wi-Fi/Bluetooth, tombol cepat, dan
    tinggi popup tanpa keluar kanvas; test QML glance/panel clock mengikuti `WallClock` dan test C++
-   aktivasi/resync/periodik `WallClock` (total 16 CTest target, 24 file QML, 15 test C++).
+   aktivasi/resync/periodik `WallClock`; test QML alert notifikasi (nama aplikasi, penanda
+   urgensi, isi tidak menabrak divider/tombol) dan tombol Clear all riwayat (total 16 CTest
+   target, 24 file QML, 15 test C++).
 
 ## 3. Build, test, dan install lokal
 

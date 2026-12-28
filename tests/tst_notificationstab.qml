@@ -88,6 +88,13 @@ Item {
             compare(stage.calls, ["clear"])
         }
 
+        function test_clear_button_affordance() {
+            const t = make()
+            const clear = findChild(t, "notifClear")
+            verify(clear.width >= 80, "clear button keeps a comfortable width: " + clear.width)
+            verify(clear.height >= 28, "clear button keeps a comfortable height: " + clear.height)
+        }
+
         function test_empty() {
             const t = make([])
             const empty = findChild(t, "notifEmpty")

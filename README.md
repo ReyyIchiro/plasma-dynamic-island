@@ -176,9 +176,11 @@ Short alerts appear in the pill for:
 - Volume, brightness, power-profile changes (`Meta+B` or battery applet), Caps Lock and Num Lock.
   When **Show → Volume, brightness and power profile** is enabled, these replace Plasma's own
   on-screen box; the fork restores Plasma's original OSD setting when the island is stopped.
-- Notifications, replacing Plasma's popups when enabled. Click an alert to open its app, or use
-  the app's own action buttons (Mark as read, Accept, ...) directly on the alert. Typed replies
-  still go through Plasma's popup, because only Plasma can deliver them to the app.
+- Notifications, replacing Plasma's popups when enabled. Each alert shows the app's icon and
+  name, the title and body, and a red marker for critical notifications. Click an alert to open
+  its app, or use the app's own pill-shaped action buttons (Mark as read, Accept, ...) directly
+  on the alert. Typed replies still go through Plasma's popup, because only Plasma can deliver
+  them to the app.
 - Downloads and copies finishing or failing. Click a finished job to open its folder.
 - An app starting to use the microphone or camera, a Bluetooth device connecting, and the charger
   being plugged in or out.
@@ -221,9 +223,10 @@ VPN and system-health alerts are not gated by that section.
   minutes break, a long break every fourth cycle). The pill countdown is red during focus and
   green during a break.
 - **Sound Mixer:** output and input devices, microphone level, and volume per application.
-- **Notifications:** saved notifications from the last 1, 7 or 30 days, grouped by app and with new
-  ones marked. Click one to open its app. Visibility of this tab follows **Settings → Alerts →
-  History → Save notifications**.
+- **Notifications:** saved notifications from the last 1, 7 or 30 days, grouped into app cards
+  with an icon, count, and new markers. The header badge counts unread ones, **Clear all** wipes
+  the list, and hovering a row reveals its remove button. Click one to open its app. Visibility
+  of this tab follows **Settings → Alerts → History → Save notifications**.
 - **To-Do:** add tasks, tick them off, and clear completed ones.
 - **System:** CPU usage and temperature graph for the last minute, memory, graphics, drive space,
   battery, network speed, and the three apps using the most resources. Stop asks for confirmation

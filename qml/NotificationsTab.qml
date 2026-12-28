@@ -11,6 +11,8 @@ Item {
     property real lastSeen: 0
     property var now: () => Date.now()
     readonly property int newCount: groups.reduce((n, g) => n + L.newCount(g.rows, lastSeen), 0)
+    // Amber reads well on the dark island; a deeper gold keeps the same signal on light themes.
+    readonly property color newColor: L.wantsDarkText(palette.window) ? "#ffb340" : "#9a5b00"
 
     signal openRequested(string id, string desktopEntry, string origin)
     signal removeRequested(string id)
@@ -20,44 +22,75 @@ Item {
         id: head
         visible: tab.groups.length > 0
         width: parent.width
-        height: 26
+        height: 32
 
         Row {
+            anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
+            height: 28
             spacing: 10
             Text {
-                anchors.baseline: parent.children[1].baseline
+                anchors.verticalCenter: parent.verticalCenter
                 text: "Notifications"
                 color: palette.windowText
-                font.pixelSize: 15
+                font.pixelSize: 16
                 font.weight: Font.DemiBold
             }
-            Text {
-                objectName: "notifHeader"
-                text: tab.newCount ? tab.newCount + " new" : "all seen"
-                color: palette.placeholderText
-                font.pixelSize: 12
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                width: headerText.implicitWidth + 18
+                height: 22
+                radius: 11
+                color: tab.newCount ? Qt.rgba(tab.newColor.r, tab.newColor.g, tab.newColor.b, 0.16) : palette.base
+                border.width: 1
+                border.color: tab.newCount ? Qt.rgba(tab.newColor.r, tab.newColor.g, tab.newColor.b, 0.32) : palette.button
+                Text {
+                    id: headerText
+                    objectName: "notifHeader"
+                    anchors.centerIn: parent
+                    text: tab.newCount ? tab.newCount + " new" : "all seen"
+                    color: tab.newCount ? tab.newColor : palette.placeholderText
+                    font.pixelSize: 11
+                    font.weight: Font.DemiBold
+                    font.features: { "tnum": 1 }
+                }
             }
         }
         Rectangle {
             objectName: "notifClear"
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            width: clearText.implicitWidth + 12
-            height: 24
-            radius: 6
-            color: clearArea.containsMouse ? palette.base : "transparent"
-            Text {
-                id: clearText
+            width: clearRow.implicitWidth + 24
+            height: 30
+            radius: 15
+            color: clearArea.containsMouse ? palette.button : palette.base
+            border.width: 1
+            border.color: clearArea.containsMouse ? palette.dark : palette.button
+            Row {
+                id: clearRow
                 anchors.centerIn: parent
-                text: "Clear all"
-                color: clearArea.containsMouse ? palette.windowText : palette.placeholderText
-                font.pixelSize: 12
+                spacing: 6
+                Kirigami.Icon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 13
+                    height: 13
+                    source: "edit-clear-all-symbolic"
+                    color: clearArea.containsMouse ? palette.windowText : palette.placeholderText
+                    isMask: true
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Clear all"
+                    color: clearArea.containsMouse ? palette.windowText : palette.text
+                    font.pixelSize: 12
+                    font.weight: Font.Medium
+                }
             }
             MouseArea {
                 id: clearArea
                 anchors.fill: parent
                 hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
                 onClicked: tab.clearRequested()
             }
         }
@@ -67,7 +100,7 @@ Item {
         id: flick
         visible: tab.groups.length > 0
         anchors.top: head.bottom
-        anchors.topMargin: 14
+        anchors.topMargin: 12
         anchors.bottom: parent.bottom
         width: parent.width
         clip: true
@@ -101,20 +134,41 @@ Item {
         objectName: "notifEmpty"
         visible: tab.groups.length === 0
         anchors.centerIn: parent
-        spacing: 4
-        Text {
-            objectName: "notifEmptyTitle"
+        spacing: 12
+        Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: "No notifications"
-            color: palette.windowText
-            font.pixelSize: 14
-            font.weight: Font.DemiBold
+            width: 56
+            height: 56
+            radius: 18
+            color: Qt.rgba(palette.accent.r, palette.accent.g, palette.accent.b, 0.12)
+            border.width: 1
+            border.color: Qt.rgba(palette.accent.r, palette.accent.g, palette.accent.b, 0.22)
+            Kirigami.Icon {
+                anchors.centerIn: parent
+                width: 24
+                height: 24
+                source: "notifications-symbolic"
+                color: palette.accent
+                isMask: true
+            }
         }
-        Text {
+        Column {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: "New ones will be saved here."
-            color: palette.placeholderText
-            font.pixelSize: 13
+            spacing: 4
+            Text {
+                objectName: "notifEmptyTitle"
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: "No notifications"
+                color: palette.windowText
+                font.pixelSize: 15
+                font.weight: Font.DemiBold
+            }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: "New ones will be saved here."
+                color: palette.placeholderText
+                font.pixelSize: 13
+            }
         }
     }
 
@@ -122,49 +176,69 @@ Item {
         id: card
         required property var modelData
         width: parent.width
-        height: cardColumn.height + 20
-        radius: 16
+        height: cardColumn.height + 24
+        radius: 18
         color: palette.base
+        border.width: 1
+        border.color: palette.button
 
         Column {
             id: cardColumn
-            x: 10
-            y: 10
-            width: parent.width - 20
+            x: 12
+            y: 12
+            width: parent.width - 24
             spacing: 2
 
             Item {
                 width: parent.width
-                height: 26
-                Kirigami.Icon {
-                    id: appIcon
-                    x: 6
-                    y: 2
-                    width: 18
-                    height: 18
-                    source: card.modelData.icon || "preferences-desktop-notification"
-                    fallback: "preferences-desktop-notification"
+                height: 30
+                Rectangle {
+                    id: appTile
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 28
+                    height: 28
+                    radius: 9
+                    color: palette.alternateBase
+                    Kirigami.Icon {
+                        anchors.centerIn: parent
+                        width: 20
+                        height: 20
+                        source: card.modelData.icon || "preferences-desktop-notification"
+                        fallback: "preferences-desktop-notification"
+                    }
                 }
                 Text {
-                    anchors.left: appIcon.right
-                    anchors.leftMargin: 8
-                    anchors.right: countText.left
-                    anchors.rightMargin: 8
-                    anchors.verticalCenter: appIcon.verticalCenter
+                    anchors.left: appTile.right
+                    anchors.leftMargin: 10
+                    anchors.right: countBadge.left
+                    anchors.rightMargin: countBadge.visible ? 8 : 0
+                    anchors.verticalCenter: appTile.verticalCenter
                     text: card.modelData.app
-                    color: palette.text
-                    font.pixelSize: 12
+                    color: palette.windowText
+                    font.pixelSize: 13
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }
-                Text {
-                    id: countText
+                Rectangle {
+                    id: countBadge
+                    readonly property bool show: card.modelData.rows.length > 1
+                    visible: show
                     anchors.right: parent.right
-                    anchors.rightMargin: 6
-                    anchors.verticalCenter: appIcon.verticalCenter
-                    text: card.modelData.rows.length > 1 ? card.modelData.rows.length : ""
-                    color: palette.placeholderText
-                    font.pixelSize: 12
+                    anchors.verticalCenter: appTile.verticalCenter
+                    width: show ? countText.implicitWidth + 14 : 0
+                    height: 18
+                    radius: 9
+                    color: palette.alternateBase
+                    Text {
+                        id: countText
+                        anchors.centerIn: parent
+                        text: card.modelData.rows.length
+                        color: palette.placeholderText
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                        font.features: { "tnum": 1 }
+                    }
                 }
             }
 
@@ -176,34 +250,35 @@ Item {
                     readonly property bool isNew: L.isNewItem(modelData, tab.lastSeen)
                     objectName: "notifRow"
                     width: cardColumn.width
-                    height: 46
-                    radius: 10
+                    height: 54
+                    radius: 12
                     color: hover.hovered ? palette.alternateBase : "transparent"
 
                     HoverHandler { id: hover }
                     MouseArea {
                         anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
                         onClicked: tab.openRequested(row.modelData.id, row.modelData.desktopEntry || "", row.modelData.origin || "")
                     }
 
                     Rectangle {
                         objectName: "notifDot"
                         visible: row.isNew
-                        x: 8
+                        x: 9
                         anchors.verticalCenter: titleText.verticalCenter
                         width: 7
                         height: 7
                         radius: 4
-                        color: "#ffb340"
+                        color: tab.newColor
                     }
                     Text {
                         id: titleText
-                        x: 22
-                        y: 7
-                        width: timeText.x - x - 10
+                        x: 24
+                        y: 9
+                        width: timeText.x - x - 8
                         text: row.modelData.title
                         color: row.isNew ? palette.windowText : palette.text
-                        font.pixelSize: 12
+                        font.pixelSize: 13
                         font.weight: row.isNew ? Font.DemiBold : Font.Normal
                         elide: Text.ElideRight
                     }
@@ -211,7 +286,7 @@ Item {
                         id: timeText
                         objectName: "notifTime"
                         anchors.right: parent.right
-                        anchors.rightMargin: 8
+                        anchors.rightMargin: 10
                         anchors.baseline: titleText.baseline
                         text: L.ago(row.modelData.time, tab.now())
                         color: palette.mid
@@ -219,13 +294,14 @@ Item {
                         font.features: { "tnum": 1 }
                     }
                     Text {
-                        x: 22
+                        id: bodyText
+                        x: 24
                         anchors.top: titleText.bottom
-                        anchors.topMargin: 3
-                        width: removeButton.x - x - 10
+                        anchors.topMargin: 2
+                        width: removeButton.x - x - 8
                         text: row.modelData.body
                         color: palette.placeholderText
-                        font.pixelSize: 11
+                        font.pixelSize: 12
                         elide: Text.ElideRight
                     }
                     Rectangle {
@@ -234,12 +310,11 @@ Item {
                         visible: hover.hovered
                         anchors.right: parent.right
                         anchors.rightMargin: 6
-                        anchors.bottom: parent.bottom
-                        anchors.bottomMargin: 4
-                        width: 20
-                        height: 20
-                        radius: 10
-                        color: removeArea.containsMouse ? palette.button : "transparent"
+                        anchors.verticalCenter: bodyText.verticalCenter
+                        width: 22
+                        height: 22
+                        radius: 11
+                        color: removeArea.containsMouse ? palette.button : palette.alternateBase
                         Kirigami.Icon {
                             anchors.centerIn: parent
                             width: 11
@@ -252,6 +327,7 @@ Item {
                             id: removeArea
                             anchors.fill: parent
                             hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
                             onClicked: tab.removeRequested(row.modelData.id)
                         }
                     }

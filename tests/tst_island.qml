@@ -1949,6 +1949,29 @@ Item {
             verify(ring.tip.endsWith("Microphone: Brave"))
         }
 
+        function test_notification_shows_app_and_urgency() {
+            const { island } = make(null)
+            island.showAlert({ kind: "notification", app: "Telegram", title: "Rina", body: "Halo", icon: "", desktopEntry: "org.telegram.desktop", urgency: 1 }, 5000)
+            tryCompare(island, "height", 64)
+            compare(findChild(island, "notificationApp").text, "Telegram")
+            compare(findChild(island, "notificationUrgencyDot").visible, false)
+            const alert = findChild(island, "notificationAlert")
+            const body = findChild(island, "alertBody")
+            const bodyPos = body.mapToItem(alert, 0, 0)
+            verify(bodyPos.y + body.height <= alert.height, "body stays inside the alert")
+            island.showAlert({ kind: "notification", app: "Telegram", title: "Rina", body: "Halo", icon: "", desktopEntry: "org.telegram.desktop", urgency: 2,
+                               serverId: 1, buttons: [{ key: "mark", label: "Mark as read" }] }, 5000)
+            tryCompare(island, "height", 100)
+            compare(findChild(island, "notificationUrgencyDot").visible, true)
+            const divider = findChild(island, "notificationDivider")
+            const buttons = findChild(island, "notificationButtons")
+            const root = divider.parent
+            const bodyPos2 = findChild(island, "alertBody").mapToItem(root, 0, 0)
+            verify(divider.visible)
+            verify(bodyPos2.y + findChild(island, "alertBody").height <= divider.y, "body clears the divider")
+            verify(divider.y + divider.height <= buttons.y, "divider clears the buttons")
+        }
+
         function test_notification_click_opens_app() {
             const { island } = make(null)
             let opened = ""

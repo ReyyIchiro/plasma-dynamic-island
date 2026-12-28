@@ -94,11 +94,12 @@ saat ini. Tujuannya agar AI agent memahami alur sebelum mengubah apa pun. Aturan
 | `qml/QuickButtons.qml` | Tombol cepat Battery/Volume/Wi-Fi/Bluetooth/DND/Awake/Screenshot/Lock; klik kiri Wi-Fi/Bluetooth membuka popup daftar, klik kanan toggle radio lewat `SystemStatus`; `status`/backend dapat diinjeksi untuk test; mengekspos `popupBottom` agar panel memberi ruang |
 | `qml/WifiPopup.qml` | Popup daftar jaringan Wi-Fi: radio + scan/refresh di header, baris connected/saved/security/sinyal, connect/disconnect, form password inline (`TextInput` echoMode Password) yang meminta keyboard Island dan dibuang saat popup ditutup, error terbatas 4 baris, list maks 220 px |
 | `qml/BluetoothDevices.qml` | Popup daftar perangkat Bluetooth: radio + scan di header, baris connected/paired/available dengan battery/RSSI, tombol Pair/Connect/Disconnect, indikator sibuk, hint adapter mati/tidak ada, error terbatas 4 baris, list maks 220 px |
-| `qml/AlertView.qml` | Render semua jenis alert di pill tertutup: volume/brightness, profile, notifikasi, job, power/charger, privacy, event, quake, vpn, memory/heat, internet, disk, color, capslock/numlock, prayer, dll. Semua elemen penting memakai `objectName` untuk test |
+| `qml/AlertView.qml` | Render semua jenis alert di pill tertutup: volume/brightness, profile, notifikasi, job, power/charger, privacy, event, quake, vpn, memory/heat, internet, disk, color, capslock/numlock, prayer, dll. Alert notifikasi memakai tile ikon, nama aplikasi + `now`, judul/isi, penanda urgensi, divider, dan tombol pill. Semua elemen penting memakai `objectName` untuk test |
+| `qml/NotificationsTab.qml` | Riwayat notifikasi tersimpan per aplikasi: header dengan badge baru/all seen dan tombol pill Clear all, kartu aplikasi dua kolom (ikon, nama, badge jumlah), baris dengan titik baru, judul, isi, waktu, tombol hapus saat hover, serta empty state; mengirim `openRequested`/`removeRequested`/`clearRequested` |
 | `qml/logic.js` | Fungsi murni: ukuran alert `alertSize()`, state island `islandState()`, gating fullscreen `fullScreenAllowed()`, mapping profile `powerProfile()`, pilihan monitor `screenChoices()`/`screenConnected()`, parsing/format/helpers, tema `themeColors()` dll. |
 | `qml/Prefs.qml` | Skema setting (`QtCore.Settings` di `~/.config/dynamic-island.conf`): defaults, kategori `style`, `shape`, `behaviour`, `display`, `calendar`, `weather`, `prayer`, `quickButtons`, `idle`, `show`, `history`, `fullScreen`, `tools`, `panel`; `reset()` |
 | `qml/SettingsWindow.qml` | Jendela setting (QtQuick Controls + Kirigami), pencarian setting, binding ke `Prefs`, toggle autostart, halaman **Display** dengan ComboBox `monitorPicker` + label fallback `monitorMissing`, kustomisasi |
-| Tab/komponen lain | `MusicPlayer.qml`/`MusicCard.qml`/`CoverFlyer.qml`/`Bars.qml`/`Pill.qml`/`Mixer.qml`/`VolumeSlider.qml`, `TimerModel.qml`/`TimerCard.qml`/`TimerTab.qml`, `MonthCalendar.qml`/`UpNext.qml`/`PrayerCard.qml`/`PrayerSource.qml`, `WeatherSource.qml`/`WeatherCard.qml`/`weather.js`, `ClipboardTab.qml`, `NotesTab.qml`, `TodoList.qml`, `ShelfTab.qml`, `QuickLinksTab.qml`, `ColorTab.qml`, `JobsModel.qml`, `NotificationHistory.qml`/`NotificationsTab.qml`, `UpdatesTab.qml`, `SystemTab.qml`, `Slide.qml`/`TourCard.qml`/`PillMenu.qml`/`PeekSeekBar.qml`/`LivePosition.qml` |
+| Tab/komponen lain | `MusicPlayer.qml`/`MusicCard.qml`/`CoverFlyer.qml`/`Bars.qml`/`Pill.qml`/`Mixer.qml`/`VolumeSlider.qml`, `TimerModel.qml`/`TimerCard.qml`/`TimerTab.qml`, `MonthCalendar.qml`/`UpNext.qml`/`PrayerCard.qml`/`PrayerSource.qml`, `WeatherSource.qml`/`WeatherCard.qml`/`weather.js`, `ClipboardTab.qml`, `NotesTab.qml`, `TodoList.qml`, `ShelfTab.qml`, `QuickLinksTab.qml`, `ColorTab.qml`, `JobsModel.qml`, `NotificationHistory.qml`, `UpdatesTab.qml`, `SystemTab.qml`, `Slide.qml`/`TourCard.qml`/`PillMenu.qml`/`PeekSeekBar.qml`/`LivePosition.qml` |
 | `qml/MprisPlayers.qml` | **Satu-satunya file** yang mengimpor `org.kde.plasma.private.mpris`; jaga isolasi ini |
 | `qml/SoundSource.qml` | Mengimpor `org.kde.plasma.private.volume` (plasma-pa/plasma-workspace) untuk output/input/app streams; monitor level hanya saat dibutuhkan |
 
@@ -404,6 +405,24 @@ Ukuran berasal dari `L.alertSize(kind, barHeight, radius, a)`:
   down 4000 ms; `disk` 5000 ms; `memory`/`heat` 6000 ms; `event`/`quake` 8000 ms; `prayerSoon`
   5000 ms; `prayer` 600000 ms saat adzan berbunyi (tanpa suara 5000 ms); `color` 2500 ms.
 - Semua label/teks harus memakai elide/batas lebar agar tidak merusak layout pill.
+
+### 6.6 Alert dan riwayat notifikasi (`AlertView.qml`, `NotificationsTab.qml`)
+
+- Alert notifikasi tetap 400 × 64 (400 × 100 dengan tombol aksi). Tile ikon aplikasi 38 × 38
+  (radius 11, tint halus + border) berada di kiri kolom teks; kolom berisi nama aplikasi
+  (`notificationApp`) + `now` di baris atas, judul (`alertTitle`), dan isi (`alertBody`) yang
+  semuanya elide. `notificationUrgencyDot` dan border tile berwarna merah tampil saat
+  `urgency >= 2`. Jika ada tombol aksi, `notificationDivider` memisahkan teks dari
+  `notificationButtons`; tombol `notificationButtonN` setinggi 28 px dan sejajar kolom teks.
+- `NotificationsTab` memakai header 32 px: judul "Notifications", badge `notifHeader`
+  (`N new` / `all seen`), dan tombol pill `notifClear` setinggi 30 px dengan ikon
+  `edit-clear-all-symbolic`. Kartu aplikasi dua kolom ber-radius 18 dengan border tipis,
+  tile ikon 28 px, nama aplikasi, dan badge jumlah baris. Baris `notifRow` setinggi 54 px
+  dengan radius 12 dan hover `alternateBase`, berisi titik baru (`notifDot`), judul, isi,
+  waktu (`notifTime`), serta ruang tombol hapus `notifRemove` 22 px yang tampil saat hover.
+  Empty state `notifEmpty` memakai bubble ikon + `notifEmptyTitle`.
+- Warna amber badge/titik memakai `newColor`: `#ffb340` di tema gelap dan `#9a5b00` di tema
+  terang, dipilih dari `L.wantsDarkText(palette.window)` agar tetap terbaca.
 
 ---
 

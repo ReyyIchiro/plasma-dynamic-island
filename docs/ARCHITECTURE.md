@@ -89,14 +89,14 @@ saat ini. Tujuannya agar AI agent memahami alur sebelum mengubah apa pun. Aturan
 | File | Peran |
 |---|---|
 | `qml/Main.qml` | Composition root: root `Window` transparan `900×460` sebagai kanvas; membuat semua sumber/watcher (termasuk `WifiNetworks` dan `BluetoothWatcher`), `Prefs`, `SettingsWindow`; mendefinisikan `applyScreen()` (`Screens.apply` + `WallClock.resync()`) beserta `Connections` ke `prefs.display.screen`/`Screens.screensChanged`; meneruskan `screenList: Screens.screens` ke `SettingsWindow`; mendefinisikan `root.alert()`, `queueAlert()`, `urgentAlert()`, `flushAlerts()`, timer berkala, koneksi D-Bus/sistem; mem-bind `SystemStatus`/`WifiNetworks`/`BluetoothWatcher`/`WallClock` ke `Island` |
-| `qml/Island.qml` | Visual utama notch/pill/panel: state `mode` (`idle`, `compact`, `peek`, `alert`, `menu`, `tour`, `open`), ukuran, animasi, event pointer/scroll/swipe, `showAlert()`, timer alert, mode `hiddenByUser`, tuck di fullscreen, indikator mic/camera/shelf, wiring sinyal ke Main; tinggi `open` mengikuti `HomePanel.fitHeight`/`quickPopupNeed`; `wallClock` yang diinjeksi hanya aktif saat glance idle terlihat atau panel `open` dan meneruskan `tick()` ke glance/`HomePanel.refreshClock()` |
+| `qml/Island.qml` | Visual utama notch/pill/panel: state `mode` (`idle`, `compact`, `peek`, `alert`, `menu`, `tour`, `open`), ukuran, animasi, event pointer/scroll/swipe, `showAlert()`, timer alert, mode `hiddenByUser`, tuck di fullscreen, indikator mic/camera/shelf, wiring sinyal ke Main; tinggi `open` mengikuti `HomePanel.fitHeight`/`quickPopupNeed`; `wallClock` yang diinjeksi hanya aktif saat glance idle terlihat atau panel `open` dan meneruskan `tick()` ke glance/`HomePanel.refreshClock()`; hover notifikasi panjang memperluas tinggi alert sampai `maxAlertHeight` (lebar tetap 400), scroll di dalam teks tidak mengubah volume, dan `openOnHover` tidak membuka panel saat alert tampil |
 | `qml/HomePanel.qml` | Host tab Home/Music/Timer/dll; mem-bind `status`/`wifiNetworks`/`bluetoothWatcher` ke `QuickButtons`, menghitung `quickPopupNeed`/`fitHeight`, meneruskan `wantsKeyboard`/`typing` dari popup; jam/date panel diperbarui lewat `refreshClock()` dari `Island` |
 | `qml/QuickButtons.qml` | Tombol cepat Battery/Volume/Wi-Fi/Bluetooth/DND/Awake/Screenshot/Lock; klik kiri Wi-Fi/Bluetooth membuka popup daftar, klik kanan toggle radio lewat `SystemStatus`; `status`/backend dapat diinjeksi untuk test; mengekspos `popupBottom` agar panel memberi ruang |
 | `qml/WifiPopup.qml` | Popup daftar jaringan Wi-Fi: radio + scan/refresh di header, baris connected/saved/security/sinyal, connect/disconnect, form password inline (`TextInput` echoMode Password) yang meminta keyboard Island dan dibuang saat popup ditutup, error terbatas 4 baris, list maks 220 px |
 | `qml/BluetoothDevices.qml` | Popup daftar perangkat Bluetooth: radio + scan di header, baris connected/paired/available dengan battery/RSSI, tombol Pair/Connect/Disconnect, indikator sibuk, hint adapter mati/tidak ada, error terbatas 4 baris, list maks 220 px |
-| `qml/AlertView.qml` | Render semua jenis alert di pill tertutup: volume/brightness, profile, notifikasi, job, power/charger, privacy, event, quake, vpn, memory/heat, internet, disk, color, capslock/numlock, prayer, dll. Alert notifikasi memakai tile ikon, nama aplikasi + `now`, judul/isi, penanda urgensi, divider, dan tombol pill. Semua elemen penting memakai `objectName` untuk test |
+| `qml/AlertView.qml` | Render semua jenis alert di pill tertutup: volume/brightness, profile, notifikasi, job, power/charger, privacy, event, quake, vpn, memory/heat, internet, disk, color, capslock/numlock, prayer, dll. Alert notifikasi memakai tile ikon, nama aplikasi + `now`, judul/isi, penanda urgensi, divider, dan tombol pill; saat hover judul/isi membungkus penuh, kartu dibatasi `maxHeight`, dan konten yang melebihi tinggi digulir (`scrollY`, `notificationScrollbar`, `WheelHandler`). Semua elemen penting memakai `objectName` untuk test |
 | `qml/NotificationsTab.qml` | Riwayat notifikasi tersimpan per aplikasi: header dengan badge baru/all seen dan tombol pill Clear all, kartu aplikasi dua kolom (ikon, nama, badge jumlah), baris dengan titik baru, judul, isi, waktu, tombol hapus saat hover, serta empty state; mengirim `openRequested`/`removeRequested`/`clearRequested` |
-| `qml/logic.js` | Fungsi murni: ukuran alert `alertSize()`, state island `islandState()`, gating fullscreen `fullScreenAllowed()`, mapping profile `powerProfile()`, pilihan monitor `screenChoices()`/`screenConnected()`, parsing/format/helpers, tema `themeColors()` dll. |
+| `qml/logic.js` | Fungsi murni: ukuran alert `alertSize()`, tata letak notifikasi hover `notificationLayout()`, state island `islandState()`, gating fullscreen `fullScreenAllowed()`, mapping profile `powerProfile()`, pilihan monitor `screenChoices()`/`screenConnected()`, parsing/format/helpers, tema `themeColors()` dll. |
 | `qml/Prefs.qml` | Skema setting (`QtCore.Settings` di `~/.config/dynamic-island.conf`): defaults, kategori `style`, `shape`, `behaviour`, `display`, `calendar`, `weather`, `prayer`, `quickButtons`, `idle`, `show`, `history`, `fullScreen`, `tools`, `panel`; `reset()` |
 | `qml/SettingsWindow.qml` | Jendela setting (QtQuick Controls + Kirigami), pencarian setting, binding ke `Prefs`, toggle autostart, halaman **Display** dengan ComboBox `monitorPicker` + label fallback `monitorMissing`, kustomisasi |
 | Tab/komponen lain | `MusicPlayer.qml`/`MusicCard.qml`/`CoverFlyer.qml`/`Bars.qml`/`Pill.qml`/`Mixer.qml`/`VolumeSlider.qml`, `TimerModel.qml`/`TimerCard.qml`/`TimerTab.qml`, `MonthCalendar.qml`/`UpNext.qml`/`PrayerCard.qml`/`PrayerSource.qml`, `WeatherSource.qml`/`WeatherCard.qml`/`weather.js`, `ClipboardTab.qml`, `NotesTab.qml`, `TodoList.qml`, `ShelfTab.qml`, `QuickLinksTab.qml`, `ColorTab.qml`, `JobsModel.qml`, `NotificationHistory.qml`, `UpdatesTab.qml`, `SystemTab.qml`, `Slide.qml`/`TourCard.qml`/`PillMenu.qml`/`PeekSeekBar.qml`/`LivePosition.qml` |
@@ -273,13 +273,18 @@ saat ini. Tujuannya agar AI agent memahami alur sebelum mengubah apa pun. Aturan
   - `idle`: `idleWidth` (default 180) + indikator + chip history, tinggi `barHeight` (default 32);
   - `compact`: `compactWidth` (260) / `compactPillWidth` jika lyric line, tinggi `barHeight`;
   - `peek`: 330 atau 390 (musik) / 360 (jobs), tinggi 60 (atau sesuai job rows);
-  - `alert`: `L.alertSize(kind, barHeight, cornerRadius, alert)`;
+  - `alert`: `L.alertSize(kind, barHeight, cornerRadius, alert, alertView.notificationHeight)`;
+    notifikasi yang di-hover memakai tinggi hasil `L.notificationLayout(textColumn.height,
+    hasButtons, maxAlertHeight)`, dengan `maxAlertHeight = parent.height - y - 8` (0 berarti tanpa
+    batas);
   - `menu`: 290 × (16 + rows×36), `tour`: 420×116;
   - `open`: 860 × (`max(fitHeight, quickPopupNeed)` + 14 + 18, baseline 388+32 tanpa popup);
   - `tucked` (fullscreen/`hiddenByUser` saat idle/compact/peek): sliver `sliverWidth × 0`.
 - `showAlert(a, ms)`: set `sliverWidth = alertSize(...).w * 0.4`, set `alert = a`, mulai ulang
   `alertTimer` dengan durasi `ms`; saat timer habis `alert = null`. Notifikasi bisa ditahan selama
-  `island.hovered`.
+  `island.hovered`; `AlertView.expanded` mengikuti hover (hanya berlaku saat alert notification
+  tampil), dan timer `openOnHover` tidak jalan saat `mode === "alert"` agar hover pada notifikasi
+  tidak membuka panel.
 - Membuka panel (`open`) menghapus `alert` dan `menuOpen`; menutup panel reset `openedByKeyboard`,
   `touched`, `requestedTab`.
 - **Jam (`WallClock`):** `Island.wallClock` (singleton C++ di `Main.qml`, fake di test) hanya
@@ -402,10 +407,14 @@ Perilaku kunci:
 
 ### 6.5 Alert kinds, ukuran, dan durasi (lihat `qml/logic.js` + `AlertView.qml` + `Main.qml`)
 
-Ukuran berasal dari `L.alertSize(kind, barHeight, radius, a)`:
+Ukuran berasal dari `L.alertSize(kind, barHeight, radius, a, notificationHeight)`:
 
-- `notification`: 400 × 64 (400 × 100 jika punya tombol aksi), durasi 5000 ms; tombol aksi &
-  default click.
+- `notification`: 400 × 64 (400 × 100 jika punya tombol aksi) saat teks tidak di-hover. Saat
+  hover, `L.notificationLayout(textHeight, hasButtons, maxHeight)` membungkus judul/isi dan
+  menaikkan tinggi kartu (lebar tetap 400), dibatasi `maxAlertHeight` agar tetap di dalam kanvas;
+  bila teks lebih tinggi dari batas, `notificationAlert` menjadi viewport ter-clip dengan
+  `scrollY` dan `notificationScrollbar`, dan wheel menggulir teks alih-alih volume. Durasi 5000
+  ms; tombol aksi & default click; teks pendek tetap 64/100 saat hover.
 - `job`: 400 × 64, durasi 4000 ms.
 - `device`: 330 × 72, durasi 4000 ms (failed 5000 ms; badge error + pesan error, tanpa ceklis);
   state `connected`/`disconnected`/`failed` eksplisit, fallback `connected` untuk alert lama.
@@ -423,12 +432,25 @@ Ukuran berasal dari `L.alertSize(kind, barHeight, radius, a)`:
 
 ### 6.6 Alert dan riwayat notifikasi (`AlertView.qml`, `NotificationsTab.qml`)
 
-- Alert notifikasi tetap 400 × 64 (400 × 100 dengan tombol aksi). Tile ikon aplikasi 38 × 38
-  (radius 11, tint halus + border) berada di kiri kolom teks; kolom berisi nama aplikasi
-  (`notificationApp`) + `now` di baris atas, judul (`alertTitle`), dan isi (`alertBody`) yang
-  semuanya elide. `notificationUrgencyDot` dan border tile berwarna merah tampil saat
-  `urgency >= 2`. Jika ada tombol aksi, `notificationDivider` memisahkan teks dari
+- Alert notifikasi 400 × 64 (400 × 100 dengan tombol aksi) saat tertutup/teks pendek. Tile ikon
+  aplikasi 38 × 38 (radius 11, tint halus + border) berada di kiri kolom teks; kolom berisi nama
+  aplikasi (`notificationApp`) + `now` di baris atas, judul (`alertTitle`), dan isi (`alertBody`)
+  yang elide saat tidak di-hover. `notificationUrgencyDot` dan border tile berwarna merah tampil
+  saat `urgency >= 2`. Jika ada tombol aksi, `notificationDivider` memisahkan teks dari
   `notificationButtons`; tombol `notificationButtonN` setinggi 28 px dan sejajar kolom teks.
+- Saat pointer berada di alert (`Island.hovered` → `AlertView.expanded`), `alertTitle` dan
+  `alertBody` memakai `Text.Wrap`/`ElideNone`; `textColumn.height` menentukan tinggi kartu lewat
+  `L.notificationLayout` sehingga teks pendek tidak berubah ukuran dan teks panjang tumbuh rapi.
+  `notificationAlert` ber-anchor penuh dengan `clip: true` dan `contentHeight`, ikon tetap di
+  atas saat teks membungkus, sedangkan divider/tombol tetap di bawah. Bila tinggi yang diinginkan
+  melebihi `maxAlertHeight`, tinggi dijepit, `notificationScrollbar` tampil, dan `WheelHandler`
+  menggulir `scrollY` tanpa meneruskan event ke pengatur volume Island. Tombol aksi tetap bisa
+  diklik saat kartu diperluas; keluar dari hover mengembalikan ukuran/elide semula. Test:
+  `test_notification_hover_expands_long_text`,
+  `test_notification_hover_expands_with_buttons`,
+  `test_notification_hover_short_stays_compact`,
+  `test_notification_hover_clamps_and_scrolls`, dan `test_open_on_hover_waits_for_notification`
+  di `tests/tst_island.qml`; `test_notification_layout`/`test_alert_size` di `tests/tst_logic.qml`.
 - `NotificationsTab` memakai header 32 px: judul "Notifications", badge `notifHeader`
   (`N new` / `all seen`), dan tombol pill `notifClear` setinggi 30 px dengan ikon
   `edit-clear-all-symbolic`. Kartu aplikasi dua kolom ber-radius 18 dengan border tipis,
@@ -707,9 +729,11 @@ MAC tervalidasi; connect/disconnect memakai D-Bus BlueZ.
   - `tests/tst_logic.qml` — fungsi murni `logic.js`: mapping, ukuran alert, gating fullscreen,
     parsing, tema, kontras, kontrak data, dll.
   - `tests/tst_island.qml` — perilaku visual/state Island dengan fake player/timer, termasuk
-    ukuran & isi alert (mis. `test_profile_alert`) menggunakan `objectName`, hover popup quick
-    Wi-Fi/Bluetooth yang menjaga panel tetap terbuka, pembersihan hover saat popup ditutup, dan
-    palette popup quick yang mengikuti tema/custom colour/accent Island secara langsung.
+    ukuran & isi alert (mis. `test_profile_alert`) menggunakan `objectName`, hover notifikasi
+    panjang (ekspansi, tombol aksi, clamp + scroll tanpa volume, notifikasi pendek tetap ringkas,
+    `openOnHover` menunggu), hover popup quick Wi-Fi/Bluetooth yang menjaga panel tetap terbuka,
+    pembersihan hover saat popup ditutup, dan palette popup quick yang mengikuti tema/custom
+    colour/accent Island secara langsung.
   - `tests/tst_settings.qml` — SettingsWindow/search, label; test lain per fitur (`tst_timer`,
     `tst_prefs`, `tst_components`, `tst_jobs`, `tst_weather`, `tst_lyrics`, `tst_playersource`,
     `tst_notificationstab`, `tst_wifipopup`, `tst_btdevices`, `tst_quickbuttons`, dll) — total 24

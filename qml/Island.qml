@@ -321,7 +321,9 @@ Item {
     property bool coveredByFullScreen: false
     property real sliverWidth: 120
     readonly property bool tucked: (coveredByFullScreen || hiddenByUser) && (mode === "idle" || mode === "compact" || mode === "peek")
-    readonly property var size: mode === "alert" ? L.alertSize(alert.kind, barHeight, cornerRadius, alert)
+    // A hover-expanded notification stops 8 px above the bottom of its window so it stays reachable.
+    readonly property real maxAlertHeight: parent ? Math.max(0, parent.height - y - 8) : 0
+    readonly property var size: mode === "alert" ? L.alertSize(alert.kind, barHeight, cornerRadius, alert, alertView.notificationHeight)
                               : tucked ? { w: sliverWidth, h: 0, r: 6 }
                               : sizes[mode]
     // In front of the full-screen app while it has something to show, until it has folded away.
@@ -417,7 +419,8 @@ Item {
     // island closes when the pointer stays away for a moment instead.
     Timer {
         interval: 300
-        running: island.openOnHover && island.hovered && !island.open && !island.menuOpen && island.mode !== "tour"
+        running: island.openOnHover && island.hovered && !island.open && !island.menuOpen
+                 && island.mode !== "tour" && island.mode !== "alert"
         onTriggered: island.open = true
     }
 
@@ -545,6 +548,9 @@ Item {
                 wheel.accepted = false
                 return
             }
+            // A tall hovered notification scrolls its own text instead of changing volume.
+            if (island.mode === "alert" && alertView.notificationScrollable)
+                return
             // Up and down: volume, or minutes on the timer's turn. Sideways: switch turns.
             if (Math.abs(wheel.angleDelta.y) > Math.abs(wheel.angleDelta.x)) {
                 const v = L.wheelSteps(island.verticalAccum, L.scrollAmount(wheel.angleDelta.y, wheel.inverted))
@@ -1351,8 +1357,11 @@ Item {
     PillMenu { island: island }
 
     AlertView {
+        id: alertView
         alert: island.alert
         shown: island.mode === "alert"
+        expanded: island.hovered
+        maxHeight: island.maxAlertHeight
         onButtonClicked: key => {
             if (island.alert && island.alert.serverId > 0)
                 island.notificationAction(island.alert.serverId, key, island.alert.desktopEntry || "", island.alert.origin || "")

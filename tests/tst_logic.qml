@@ -138,9 +138,21 @@ TestCase {
         compare(L.alertSize("notification", 32, 12), { w: 400, h: 64, r: 22 })
         compare(L.alertSize("notification", 32, 12, { buttons: [{ key: "a", label: "A" }] }), { w: 400, h: 100, r: 24 })
         compare(L.alertSize("notification", 32, 12, { buttons: [] }), { w: 400, h: 64, r: 22 })
+        compare(L.alertSize("notification", 32, 12, { buttons: [] }, 216), { w: 400, h: 216, r: 22 })
+        compare(L.alertSize("notification", 32, 12, { buttons: [{ key: "a", label: "A" }] }, 252), { w: 400, h: 252, r: 24 })
+        compare(L.alertSize("notification", 32, 12, { buttons: [] }, 0), { w: 400, h: 64, r: 22 })
         compare(L.alertSize("job", 32, 12), { w: 400, h: 64, r: 22 })
         compare(L.alertSize("device", 32, 12), { w: 330, h: 72, r: 24 })
         compare(L.alertSize("profile", 32, 12), { w: 300, h: 32, r: 12 })
+    }
+
+    function test_notification_layout() {
+        compare(L.notificationLayout(48, false), { height: 64, wanted: 64, overflow: false })
+        compare(L.notificationLayout(48, true), { height: 100, wanted: 100, overflow: false })
+        compare(L.notificationLayout(200, false), { height: 216, wanted: 216, overflow: false })
+        compare(L.notificationLayout(200, true), { height: 252, wanted: 252, overflow: false })
+        compare(L.notificationLayout(200, false, 180), { height: 180, wanted: 216, overflow: true })
+        compare(L.notificationLayout(48, false, 40), { height: 64, wanted: 64, overflow: false })
     }
 
     function test_power_profile() {

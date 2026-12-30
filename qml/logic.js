@@ -1013,11 +1013,28 @@ function lyricTextAt(lines, ms) {
     return ""
 }
 
-// a: the alert itself, for kinds whose size depends on it (a notification with buttons is taller).
-function alertSize(kind, barHeight, radius, a) {
-    if (kind === "notification" && a && a.buttons && a.buttons.length > 0)
-        return { w: 400, h: 100, r: 24 }
-    if (kind === "notification" || kind === "job")
+// A notification loses its fixed height while its wrapped title and body are shown on hover.
+// textHeight is the wrapped text column; the icon sets the minimum row height and the action
+// row keeps its exact collapsed spacing. maxHeight keeps the card on screen (0 means no cap),
+// leaving the caller to scroll the clipped content when overflow is true.
+function notificationLayout(textHeight, hasButtons, maxHeight) {
+    const base = hasButtons ? 100 : 64
+    const row = Math.max(38, 1 + Math.max(0, textHeight || 0))
+    const wanted = Math.max(base, 8 + row + (hasButtons ? 43 : 7))
+    const limit = maxHeight > 0 ? Math.max(base, maxHeight) : wanted
+    const height = Math.min(wanted, limit)
+    return { height: height, wanted: wanted, overflow: wanted > height }
+}
+
+// a: the alert itself, for kinds whose size depends on it (a notification with buttons is taller,
+// and a hovered notification passes its wrapped height as the fifth argument).
+function alertSize(kind, barHeight, radius, a, notificationHeight) {
+    if (kind === "notification") {
+        const buttons = !!a && !!a.buttons && a.buttons.length > 0
+        const base = buttons ? 100 : 64
+        return { w: 400, h: Math.max(base, notificationHeight || 0), r: buttons ? 24 : 22 }
+    }
+    if (kind === "job")
         return { w: 400, h: 64, r: 22 }
     if (kind === "device")
         return { w: 330, h: 72, r: 24 }

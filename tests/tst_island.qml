@@ -39,6 +39,16 @@ Item {
     }
 
     Component {
+        id: shortHostComp
+        Item {
+            width: 900
+            height: 220
+            property alias island: inner
+            Island { id: inner; x: 100; y: 20; systemControls: false }
+        }
+    }
+
+    Component {
         id: timerFake
         QtObject {
             property bool running: true
@@ -2029,6 +2039,122 @@ Item {
             island.showAlert({ kind: "notification", title: "t", body: "", icon: "", desktopEntry: "" }, 200)
             mouseMove(island, 20, 20)
             wait(400)
+            compare(island.mode, "alert")
+            mouseMove(stage, 1090, 510)
+            tryCompare(island, "mode", "idle")
+        }
+
+        function test_notification_hover_expands_long_text() {
+            const { island } = make(null)
+            const longTitle = "Rencana kolaborasi minggu depan untuk tim produk dan desain"
+            const longBody = "Halo, tolong siapkan dokumen rancangan lengkap sebelum rapat besok pagi. "
+                + "Kita perlu membahas prioritas kuartal ini, pembagian tugas, tenggat waktu, dan "
+                + "hal-hal yang masih menggantung agar semuanya bisa selesai tepat waktu tanpa ada yang terlewat."
+            island.showAlert({ kind: "notification", app: "Telegram", title: longTitle, body: longBody,
+                               icon: "", desktopEntry: "org.telegram.desktop", urgency: 1 }, 5000)
+            tryCompare(island, "height", 64)
+            compare(island.width, 400)
+            const title = findChild(island, "alertTitle")
+            const body = findChild(island, "alertBody")
+            const alert = findChild(island, "notificationAlert")
+            verify(title.truncated)
+            verify(body.truncated)
+            compare(title.wrapMode, Text.NoWrap)
+
+            mouseMove(island, 20, 20)
+            tryVerify(() => island.height > 140, 2000)
+            wait(450)
+            compare(island.width, 400)
+            compare(title.wrapMode, Text.Wrap)
+            compare(body.wrapMode, Text.Wrap)
+            verify(!title.truncated)
+            verify(!body.truncated)
+            const bodyEnd = body.mapToItem(alert, 0, body.height).y
+            verify(bodyEnd <= alert.height + 0.5, "full body fits the alert viewport: " + bodyEnd + " <= " + alert.height)
+            verify(alert.height > 100)
+            verify(!findChild(island, "notificationScrollbar").visible)
+
+            mouseMove(stage, 1090, 510)
+            tryCompare(island, "height", 64)
+            compare(title.wrapMode, Text.NoWrap)
+            verify(body.truncated)
+        }
+
+        function test_notification_hover_expands_with_buttons() {
+            const { island } = make(null)
+            const ran = []
+            island.notificationAction.connect((id, key) => ran.push(id + ":" + key))
+            const longBody = "Pesan panjang dengan beberapa kalimat agar isinya membungkus menjadi banyak baris. "
+                + "Tombol aksi tetap berada di bawah isi lengkap tanpa saling menimpa atau terpotong."
+            island.showAlert({ kind: "notification", app: "Discord", title: "Rizky", body: longBody,
+                               icon: "", desktopEntry: "discord", serverId: 9, hasDefault: true,
+                               buttons: [{ key: "reply", label: "Reply" }, { key: "read", label: "Mark as read" }] }, 5000)
+            tryCompare(island, "height", 100)
+            mouseMove(island, 20, 20)
+            tryVerify(() => island.height > 150, 2000)
+            wait(450)
+            compare(island.width, 400)
+            const alert = findChild(island, "notificationAlert")
+            const body = findChild(island, "alertBody")
+            const divider = findChild(island, "notificationDivider")
+            const buttons = findChild(island, "notificationButtons")
+            const root = divider.parent
+            verify(!body.truncated)
+            const bodyBottom = body.mapToItem(root, 0, body.height).y
+            verify(bodyBottom <= divider.y + 0.5, "body clears the divider: " + bodyBottom + " <= " + divider.y)
+            verify(divider.y + divider.height <= buttons.y)
+            verify(buttons.y + buttons.height <= island.height)
+            const bodyEnd = body.mapToItem(alert, 0, body.height).y
+            verify(bodyEnd <= alert.height + 0.5, "full body fits the alert viewport")
+            mouseClick(findChild(island, "notificationButton0"))
+            compare(ran, ["9:reply"])
+        }
+
+        function test_notification_hover_short_stays_compact() {
+            const { island } = make(null)
+            island.showAlert({ kind: "notification", app: "Telegram", title: "Rina", body: "Halo",
+                               icon: "", desktopEntry: "org.telegram.desktop" }, 5000)
+            tryCompare(island, "height", 64)
+            mouseMove(island, 20, 20)
+            tryCompare(island, "hovered", true)
+            wait(100)
+            compare(island.height, 64)
+            island.showAlert({ kind: "notification", app: "Telegram", title: "Rina", body: "Halo",
+                               icon: "", desktopEntry: "org.telegram.desktop", serverId: 1,
+                               buttons: [{ key: "a", label: "Mark as read" }] }, 5000)
+            tryCompare(island, "height", 100)
+            wait(100)
+            compare(island.height, 100)
+        }
+
+        function test_notification_hover_clamps_and_scrolls() {
+            const host = createTemporaryObject(shortHostComp, stage)
+            const island = host.island
+            const longBody = "Pesan sangat panjang untuk menguji batas tinggi kartu dan gulir. ".repeat(45)
+            let volumeSteps = 0
+            island.volumeStep.connect(() => volumeSteps++)
+            island.showAlert({ kind: "notification", app: "Telegram", title: "Panjang", body: longBody,
+                               icon: "", desktopEntry: "org.telegram.desktop" }, 5000)
+            tryCompare(island, "height", 64)
+            mouseMove(island, 20, 20)
+            // The host is 220 px tall and the island starts at y=20, so the card stops at 192 px.
+            tryCompare(island, "height", 192)
+            const alert = findChild(island, "notificationAlert")
+            verify(alert.contentHeight > alert.height)
+            verify(findChild(island, "notificationScrollbar").visible)
+            mouseWheel(island, 20, 60, 0, -120)
+            tryVerify(() => alert.scrollY > 0)
+            compare(volumeSteps, 0)
+        }
+
+        function test_open_on_hover_waits_for_notification() {
+            const { island } = make(null)
+            island.openOnHover = true
+            island.showAlert({ kind: "notification", title: "Rina", body: "Halo", icon: "", desktopEntry: "" }, 800)
+            tryCompare(island, "height", 64)
+            mouseMove(island, 20, 20)
+            wait(1000)
+            compare(island.open, false)
             compare(island.mode, "alert")
             mouseMove(stage, 1090, 510)
             tryCompare(island, "mode", "idle")

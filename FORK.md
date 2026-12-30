@@ -183,7 +183,8 @@ Semua perubahan lokal ditulis dalam commit terpisah di atas upstream. Ringkasnya
    `tests/tst_island.qml`, `tests/tst_notificationstab.qml`)
    - Alert notifikasi kini memakai tile ikon aplikasi, nama aplikasi + `now`, judul/isi,
      penanda merah untuk notifikasi kritis (`urgency >= 2`), divider, dan tombol aksi pill
-     setinggi 28 px; ukuran pill 400 × 64 dan 400 × 100 dengan tombol tetap sama.
+     setinggi 28 px; ukuran pill 400 × 64 dan 400 × 100 dengan tombol tetap sama saat tidak
+     di-hover (perilaku hover dijelaskan di poin 11).
    - Tab riwayat memakai header dengan badge baru/all seen, tombol **Clear all** pill, kartu
      aplikasi dua kolom ber-border halus dengan badge jumlah, baris yang menampilkan tombol
      hapus saat hover, dan empty state yang lebih jelas. Object name, sinyal, dan perilaku
@@ -205,7 +206,23 @@ Semua perubahan lokal ditulis dalam commit terpisah di atas upstream. Ringkasnya
       (`L.privacyChanges` → `on: true/false`), dengan ikon dan teks berbeda untuk on/off.
     - Label pengaturan disesuaikan agar menjelaskan cakupan baru; tidak ada perubahan config key,
       default, atau identitas upstream.
-11. **Test**: `tests/cpp/tst_instanceguard.cpp` dan `tests/cpp/tst_wifinetworks.cpp` baru; test
+11. **Hover notifikasi panjang menampilkan isi lengkap**
+    (`qml/AlertView.qml`, `qml/Island.qml`, `qml/logic.js`, `tests/tst_island.qml`,
+    `tests/tst_logic.qml`)
+    - Saat pointer berada di atas alert notifikasi (`Island.hovered`), judul dan isi berhenti
+      elide dan membungkus ke kolom teks; tinggi kartu dihitung `L.notificationLayout()` dan
+      lebar tetap 400. Notifikasi pendek tetap 64/100 px, sedangkan teks panjang tumbuh rapi
+      dengan ikon aplikasi di atas dan tombol aksi tetap di bawah tanpa tertimpa.
+    - Tinggi kartu dibatasi `maxAlertHeight` (sisa tinggi window dikurangi posisi island dan
+      margin 8 px) agar tidak keluar kanvas `900×460`; bila isi lebih tinggi, teks dapat
+      digulir dengan mouse wheel (`notificationScrollbar`) dan wheel tersebut tidak mengubah
+      volume island. Keluar dari hover mengembalikan elide dan ukuran semula; timer
+      `openOnHover` ditahan selama alert tampil agar hover baca notifikasi tidak membuka panel.
+    - Test QML baru mencakup ekspansi teks panjang tanpa/tombol, penjepitan tinggi + scroll +
+      volume tidak berubah, notifikasi pendek tetap ringkas, `openOnHover` menunggu, serta
+      `alertSize`/`notificationLayout`; tidak ada timer/polling baru (hanya `WheelHandler`
+      event-driven saat overflow) atau perubahan C++/D-Bus/config.
+12. **Test**: `tests/cpp/tst_instanceguard.cpp` dan `tests/cpp/tst_wifinetworks.cpp` baru; test
    PlasmaSettings (pilihan pengguna, pemulihan setelah "crash", OSD yang sudah off), test
    permission folder/file, test quoting autostart, test `PowerProfileWatcher`, test
    `WifiNetworks` (validasi password/keamanan, settings, dedup, error, format wire D-Bus), test

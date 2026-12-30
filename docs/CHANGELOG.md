@@ -24,6 +24,37 @@ Log perubahan fork pribadi `ReyyIchiro/plasma-dynamic-island` (di atas upstream
 
 ---
 
+## 2026-12-30 — feat: expand long notification alerts on hover
+
+- **Perubahan:** `qml/logic.js` menambah `notificationLayout(textHeight, hasButtons, maxHeight)`
+  dan `alertSize()` kini menerima tinggi notifikasi hasil layout. `qml/AlertView.qml` membungkus
+  judul/isi penuh saat hover (`expanded`), menghitung tinggi kartu, menjepitnya ke `maxHeight`,
+  dan menampilkan viewport ter-clip (`contentHeight`, `scrollY`, `notificationScrollbar`,
+  `WheelHandler`) bila isi melebihi batas; ikon aplikasi tetap di atas pada kartu tinggi dan
+  divider/tombol aksi tetap di bawah tanpa tertimpa. `qml/Island.qml` meneruskan
+  `alertView.notificationHeight` ke `alertSize()`, mengikat `expanded` ke `hovered`, menghitung
+  `maxAlertHeight = parent.height - y - 8`, mencegah wheel menggulir teks ikut mengubah volume,
+  dan menahan timer `openOnHover` selama `mode === "alert"`. Test regresi baru di
+  `tests/tst_logic.qml` dan `tests/tst_island.qml` mencakup notifikasi panjang tanpa/dengan
+  tombol, teks pendek tetap 64/100 px, penjepitan tinggi + scroll + volume tidak berubah, klik
+  tombol aksi saat kartu diperluas, dan `openOnHover` yang menunggu notifikasi.
+- **Alasan/dampak:** judul/isi notifikasi panjang sebelumnya selalu elide sehingga tidak terbaca
+  lengkap; hover kini menampilkan teks lengkap dengan ukuran menyesuaikan tanpa menimpa tombol
+  atau keluar kanvas. Perilaku tetap event-driven (tanpa timer/polling baru; `WheelHandler` hanya
+  aktif saat hover dan overflow), tidak mengubah C++/D-Bus/config key/identitas upstream, dan
+  keluar dari hover mengembalikan elide serta ukuran semula.
+- **Dokumen diperbarui:** `docs/ARCHITECTURE.md`, `README.md`, `FORK.md`, `docs/CHANGELOG.md`.
+- **Verifikasi:** `cmake --build build -j$(nproc)` lulus; CTest penuh lewat
+  `systemd-run --user --wait --pipe --collect -q -p WorkingDirectory=... ctest --test-dir build --output-on-failure`
+  **16/16 lulus** (total 100,04 dtk; `qml` 97,15 dtk); targeted offscreen `tst_logic.qml`
+  **110/110 lulus** dan `tst_island.qml` **155/155 lulus** (sebelum penambahan assertion klik
+  tombol dan tweak posisi ikon, keduanya ikut teruji di `qml` CTest final); `git diff --check`
+  bersih. Install ulang setelah stop normal unit autostart lalu start: service `active/running`
+  (MainPID 250332), journal `-p warning` kosong, D-Bus `io.github.alnyz.DynamicIsland` milik PID
+  250332, `plasmarc [OSD] Enabled=false`, `plasma-state.json` mode `600`.
+
+---
+
 ## 2026-12-30 — fix: truthful Bluetooth and microphone/camera alerts
 
 - **Perubahan:** `BluetoothWatcher` kini membaca ulang properti `Connected` aktual dari `GetAll`

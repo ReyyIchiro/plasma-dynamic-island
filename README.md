@@ -177,10 +177,13 @@ Short alerts appear in the pill for:
   When **Show → Volume, brightness and power profile** is enabled, these replace Plasma's own
   on-screen box; the fork restores Plasma's original OSD setting when the island is stopped.
 - Notifications, replacing Plasma's popups when enabled. Each alert shows the app's icon and
-  name, the title and body, and a red marker for critical notifications. Click an alert to open
-  its app, or use the app's own pill-shaped action buttons (Mark as read, Accept, ...) directly
-  on the alert. Typed replies still go through Plasma's popup, because only Plasma can deliver
-  them to the app.
+  name, the title and body, and a red marker for critical notifications. Long titles and bodies
+  are elided while the alert is collapsed; hover the alert to read the full text wrapped neatly
+  in a taller card (short notifications keep their compact size). Very long text is capped to
+  the screen and scrolls with the mouse wheel, while the action buttons stay below the text.
+  Click an alert to open its app, or use the app's own pill-shaped action buttons (Mark as read,
+  Accept, ...) directly on the alert. Typed replies still go through Plasma's popup, because only
+  Plasma can deliver them to the app.
 - Downloads and copies finishing or failing. Click a finished job to open its folder.
 - An app starting or stopping use of the microphone or camera, a Bluetooth device connecting or
   disconnecting (a failed connect, pair, or disconnect shows the reason with an error badge, never

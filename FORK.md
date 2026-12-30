@@ -189,7 +189,23 @@ Semua perubahan lokal ditulis dalam commit terpisah di atas upstream. Ringkasnya
      hapus saat hover, dan empty state yang lebih jelas. Object name, sinyal, dan perilaku
      klik/hapus/clear yang diuji test lama dipertahankan; warna amber menyesuaikan tema
      terang/gelap.
-10. **Test**: `tests/cpp/tst_instanceguard.cpp` dan `tests/cpp/tst_wifinetworks.cpp` baru; test
+10. **Alert Bluetooth dan privasi mikrofon/kamera yang jujur**
+    (`src/bluetoothwatcher.{h,cpp}`, `qml/Main.qml`, `qml/AlertView.qml`, `qml/logic.js`,
+    `qml/SettingsWindow.qml`)
+    - `BluetoothWatcher` kini selalu membaca ulang `Connected` aktual dari `GetAll` BlueZ saat
+      melaporkan perubahan koneksi (tidak memakai bool `PropertiesChanged` yang bisa basi),
+      memakai token per path untuk membatalkan laporan lama, dan menjadikan perangkat yang sudah
+      terhubung saat startup sebagai baseline tanpa alert.
+    - Kegagalan connect/pair/disconnect (termasuk adapter mati/tidak ada dan error
+      `org.bluez.Error.Failed` yang membungkus detail) dipancarkan lewat `deviceActionFailed`
+      dan ditampilkan sebagai alert `device` berstatus `failed` dengan badge error serta pesan
+      alasannya; alert sukses hanya muncul bila `Connected` benar-benar `true`. Alert perangkat
+      masuk lewat `queueAlert` agar tidak menimpa alert lain/panel.
+    - Alert privasi kini mencakup saat app mulai dan berhenti memakai mikrofon/kamera
+      (`L.privacyChanges` → `on: true/false`), dengan ikon dan teks berbeda untuk on/off.
+    - Label pengaturan disesuaikan agar menjelaskan cakupan baru; tidak ada perubahan config key,
+      default, atau identitas upstream.
+11. **Test**: `tests/cpp/tst_instanceguard.cpp` dan `tests/cpp/tst_wifinetworks.cpp` baru; test
    PlasmaSettings (pilihan pengguna, pemulihan setelah "crash", OSD yang sudah off), test
    permission folder/file, test quoting autostart, test `PowerProfileWatcher`, test
    `WifiNetworks` (validasi password/keamanan, settings, dedup, error, format wire D-Bus), test

@@ -326,6 +326,14 @@ saat ini. Tujuannya agar AI agent memahami alur sebelum mengubah apa pun. Aturan
   belum paired dipair dulu lewat `bluetoothctl --agent NoInputNoOutput --timeout 25 pair <MAC>`
   dengan argumen terstruktur (tanpa shell, address divalidasi regex MAC 6 byte) lalu connect
   setelah 250 ms. Error BlueZ/D-Bus dipetakan ke pesan singkat; `busyPath` mencegah aksi ganda.
+  Alert koneksi (`deviceChanged`) selalu membaca ulang `Connected` dari `GetAll` BlueZ (bukan
+  memakai bool `PropertiesChanged` yang bisa basi), di-dedup terhadap state terakhir per path,
+  dan memakai token per path agar laporan lama dibatalkan oleh perubahan berikutnya; perangkat
+  yang sudah terhubung saat startup menjadi baseline tanpa alert. Kegagalan aksi eksplisit
+  (`connectDevice`/`pairThenConnect`/`connectNow`/`disconnectDevice`) memancarkan
+  `deviceActionFailed` dengan `status: "failed"`, `connected: false`, dan pesan error yang
+  dipetakan (`describeError` juga membaca detail di dalam `org.bluez.Error.Failed`); sukses hanya
+  diumumkan setelah `Connected` benar-benar `true`.
 - **Tampilan/test:** `WifiPopup.qml`/`BluetoothDevices.qml` memakai `QQC.Popup` bertema island
   (palet sama, header uppercase, tombol radio/refresh, baris 46 px, hover, action). Karena popup
   dirender di window overlay di luar item tree `Island`, `QuickButtons.qml` meneruskan
@@ -378,12 +386,16 @@ Perilaku kunci:
 - Notifikasi: `NotificationWatcher.onNotified` selalu menyimpan history (jika history save),
   lalu jika `prefs.show.notifications`: `PlasmaSettings.hidePopupsFor(desktopEntry)`, dan tampil
   jika `!island.open && !SystemStatus.dndActive(fullScreen.active)`.
-- Job: `JobsModel.onFinished` → `queueAlert` (jika !DND); `onFailed` → `queueAlert`; UI jobs
+- Job: `JobsModel.onFinished` dan `onFailed` → `queueAlert` (keduanya hanya jika !DND); UI jobs
   tampil sebagai activity tersendiri.
 - Charger: `SystemStatus.charging` berubah + `levelsReady` + `prefs.show.power` + `!island.open`
   → alert `power` 3000 ms.
 - Privacy mic/camera: hanya `prefs.show.privacy && !island.open` setelah `levelsReady`, lewat
-  `queueAlert` 3000 ms; mulai saat startup hanya direkam tanpa alert.
+  `queueAlert` 3000 ms untuk setiap transisi `L.privacyChanges(last, now)` (`on: true` saat app
+  mulai memakai, `on: false` saat berhenti); mulai saat startup hanya direkam tanpa alert.
+- Bluetooth alert: `deviceChanged` (connected/disconnected) dan `deviceActionFailed` (failed)
+  masuk lewat `queueAlert` (4000/5000 ms) hanya jika `prefs.show.devices && !island.open`;
+  semuanya melewati gating fullscreen `device` (`prefs.fullScreen.devices`).
 - VPN: `levelsReady && prefs.show.vpn` → queue alert on/off.
 - Event/quake/internet/disk/memory/heat/prayer/prayerSoon/color: masing-masing punya handler di
   `Main.qml` dengan gating setting/prefs terkait; lihat sumber saat mengubah.
@@ -395,8 +407,11 @@ Ukuran berasal dari `L.alertSize(kind, barHeight, radius, a)`:
 - `notification`: 400 × 64 (400 × 100 jika punya tombol aksi), durasi 5000 ms; tombol aksi &
   default click.
 - `job`: 400 × 64, durasi 4000 ms.
-- `device`: 330 × 72, durasi 4000 ms.
-- `privacy`, `internet`, `disk`, `event`, `quake`, `vpn`, `memory`, `heat`: 330 × `barHeight`.
+- `device`: 330 × 72, durasi 4000 ms (failed 5000 ms; badge error + pesan error, tanpa ceklis);
+  state `connected`/`disconnected`/`failed` eksplisit, fallback `connected` untuk alert lama.
+- `privacy`, `internet`, `disk`, `event`, `quake`, `vpn`, `memory`, `heat`: 330 × `barHeight`;
+  `privacy` memakai `on` (`is using` / `stopped using`) dengan ikon mikrofon/kamera menyala atau
+  mute/off.
 - `profile`: 300 × `barHeight`, ikon berwarna + label + hint "Power profile"; durasi 2200 ms.
 - Semua kind lain (termasuk `volume`, `brightness`, `power`, `capslock`, `numlock`, `color`,
   `prayer`, `prayerSoon`): 300 × `barHeight`.

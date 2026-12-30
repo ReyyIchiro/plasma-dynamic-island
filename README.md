@@ -182,8 +182,9 @@ Short alerts appear in the pill for:
   on the alert. Typed replies still go through Plasma's popup, because only Plasma can deliver
   them to the app.
 - Downloads and copies finishing or failing. Click a finished job to open its folder.
-- An app starting to use the microphone or camera, a Bluetooth device connecting, and the charger
-  being plugged in or out.
+- An app starting or stopping use of the microphone or camera, a Bluetooth device connecting or
+  disconnecting (a failed connect, pair, or disconnect shows the reason with an error badge, never
+  a success checkmark), and the charger being plugged in or out.
 - The internet going down while Wi-Fi is on and coming back. Once a minute the island loads Arch's
   small NetworkManager test page (`ping.archlinux.org`).
 - A calendar event 5 minutes before it starts. Click it to join when the event contains a Meet,

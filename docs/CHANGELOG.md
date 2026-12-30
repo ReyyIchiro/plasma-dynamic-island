@@ -24,6 +24,42 @@ Log perubahan fork pribadi `ReyyIchiro/plasma-dynamic-island` (di atas upstream
 
 ---
 
+## 2026-12-30 — fix: truthful Bluetooth and microphone/camera alerts
+
+- **Perubahan:** `BluetoothWatcher` kini membaca ulang properti `Connected` aktual dari `GetAll`
+  BlueZ saat melaporkan perubahan koneksi (tidak lagi memakai bool `PropertiesChanged` yang bisa
+  basi), memakai token per path untuk membatalkan laporan yang didahului perubahan lebih baru,
+  dan menjadikan perangkat yang sudah terhubung saat startup sebagai baseline tanpa alert.
+  Kegagalan aksi connect/pair/disconnect (termasuk adapter tidak ada/mati dan detail di dalam
+  `org.bluez.Error.Failed`) dipancarkan lewat sinyal baru `deviceActionFailed` dengan
+  `status: "failed"`, `connected: false`, dan pesan error yang dipetakan; sukses hanya
+  diumumkan setelah `Connected` benar-benar `true`. `qml/AlertView.qml` merender state perangkat
+  eksplisit (`Connected`/`Disconnected`/`Failed`): kegagalan memakai badge `error-symbolic`,
+  pesan error, dan tidak pernah menampilkan ceklis; `qml/Main.qml` mengantrikan alert perangkat
+  lewat `queueAlert` (4000 ms, gagal 5000 ms), dan job gagal kini ikut menghormati DND.
+  Alert privasi kini mencakup mikrofon/kamera menyala dan berhenti (`L.goneApps`,
+  `L.privacyChanges` di `qml/logic.js` → `on: true/false`) dengan ikon serta teks
+  `is using`/`stopped using`; label pengaturan diperjelas. Test regresi baru ditambahkan di
+  `tests/tst_logic.qml`, `tests/tst_island.qml`, dan `tests/cpp/tst_watchers.cpp`.
+- **Alasan/dampak:** sebelumnya alert Bluetooth bisa menampilkan ceklis sukses palsu saat
+  koneksi gagal/terputus karena memakai bool lama, dan kegagalan aksi hanya muncul di popup
+  tanpa alert; aplikasi yang berhenti memakai mikrofon/kamera juga tidak diberi notifikasi.
+  Perubahan ini membuat alert mencerminkan state BlueZ sebenarnya, tidak ada polling/timer
+  permanen baru (hanya timer satu-shot yang sudah ada), dan mempertahankan API lama
+  (`describe`/`connected` tetap kompatibel untuk alert lama). Tidak ada perubahan config key,
+  default, identitas upstream, atau data pengguna.
+- **Dokumen diperbarui:** `docs/ARCHITECTURE.md`, `FORK.md`, `README.md`, `docs/CHANGELOG.md`.
+- **Verifikasi:** `cmake --build build -j$(nproc)` lulus; CTest penuh lewat
+  `systemd-run --user --wait --pipe --collect -q -p WorkingDirectory=... ctest --test-dir build --output-on-failure`
+  **16/16 lulus** (total 118,29 dtk); targeted offscreen `tst_logic.qml` **109/109 lulus** dan
+  `tst_island.qml` **150/150 lulus**; sebelum implementasi test regresi baru gagal pada kode
+  lama; `git diff --check` bersih. Install ulang setelah stop normal unit autostart lalu start:
+  service `active/running` (MainPID 234104), journal `-p warning` kosong, D-Bus
+  `io.github.alnyz.DynamicIsland` milik PID 234104, `plasmarc [OSD] Enabled=false`,
+  `plasma-state.json` mode `600`.
+
+---
+
 ## 2026-12-28 — feat: redesign notification alerts and history
 
 - **Perubahan:** `qml/AlertView.qml` merancang ulang alert `notification` dalam ukuran tetap

@@ -627,23 +627,33 @@ Item {
     }
 
     Row {
+        id: privacyRow
         objectName: "privacyAlert"
         visible: view.a.kind === "privacy"
         anchors.centerIn: parent
         spacing: 8
+        // Alerts recorded before on/off existed were always "started using".
+        readonly property bool on: view.a.on !== false
+        readonly property bool camera: view.a.device === "camera"
+
         Kirigami.Icon {
+            objectName: "privacyAlertIcon"
             anchors.verticalCenter: parent.verticalCenter
             width: 16
             height: 16
-            source: view.a.device === "camera" ? "camera-web-symbolic" : "audio-input-microphone-symbolic"
-            color: "#ff9f0a"
+            source: privacyRow.camera
+                    ? (privacyRow.on ? "camera-web-symbolic" : "camera-off-symbolic")
+                    : (privacyRow.on ? "audio-input-microphone-symbolic" : "microphone-sensitivity-muted-symbolic")
+            fallback: privacyRow.camera ? "camera-web-symbolic" : "audio-input-microphone-symbolic"
+            color: privacyRow.on ? "#ff9f0a" : palette.mid
             isMask: true
         }
         Text {
             objectName: "privacyAlertApp"
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(implicitWidth, 140)
+            width: Math.min(implicitWidth, 120)
             text: view.a.app || ""
+            textFormat: Text.PlainText
             color: palette.windowText
             font.pixelSize: 13
             font.weight: Font.DemiBold
@@ -652,19 +662,28 @@ Item {
         Text {
             objectName: "privacyAlertText"
             anchors.verticalCenter: parent.verticalCenter
-            text: view.a.device === "camera" ? "is using the camera" : "is using the microphone"
+            width: Math.min(implicitWidth, 170)
+            text: (privacyRow.on ? "is using the " : "stopped using the ")
+                  + (privacyRow.camera ? "camera" : "microphone")
             color: palette.placeholderText
             font.pixelSize: 12
+            elide: Text.ElideRight
         }
     }
 
     Item {
+        id: deviceAlert
+        objectName: "deviceAlert"
         visible: view.a.kind === "device"
         anchors.fill: parent
         anchors.leftMargin: 16
         anchors.rightMargin: 16
         anchors.topMargin: 6
-        readonly property bool on: !!view.a.connected
+        // status is explicit for new alerts; connected keeps older ones working.
+        readonly property string state: view.a.status || (view.a.connected ? "connected" : "disconnected")
+        readonly property bool failed: state === "failed"
+        readonly property bool on: state === "connected"
+        readonly property string errorText: view.a.error || view.a.message || "Connection failed"
 
         Rectangle {
             id: deviceCircle
@@ -672,15 +691,16 @@ Item {
             width: 44
             height: 44
             radius: 22
-            color: parent.on ? "#0b2a52" : palette.base
-            border.color: parent.on ? "#2a5c99" : palette.button
+            color: deviceAlert.failed ? Qt.rgba(1, 0.27, 0.23, 0.16) : deviceAlert.on ? "#0b2a52" : palette.base
+            border.color: deviceAlert.failed ? Qt.rgba(1, 0.42, 0.42, 0.55)
+                        : deviceAlert.on ? "#2a5c99" : palette.button
             Kirigami.Icon {
                 anchors.centerIn: parent
                 width: 20
                 height: 20
                 source: (view.a.icon || "preferences-system-bluetooth") + "-symbolic"
                 fallback: "preferences-system-bluetooth"
-                color: deviceCircle.parent.on ? "#5aa9ff" : palette.mid
+                color: deviceAlert.failed ? "#ff6b6b" : deviceAlert.on ? "#5aa9ff" : palette.mid
                 isMask: true
             }
         }
@@ -690,68 +710,99 @@ Item {
             anchors.right: badge.left
             anchors.rightMargin: 10
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 6
+            spacing: deviceAlert.failed ? 3 : 6
             Text {
                 objectName: "deviceName"
                 width: parent.width
-                text: view.a.name || ""
-                color: deviceCircle.parent.on ? palette.windowText : palette.placeholderText
+                text: view.a.name || "Bluetooth device"
+                textFormat: Text.PlainText
+                color: deviceAlert.on || deviceAlert.failed ? palette.windowText : palette.placeholderText
                 font.pixelSize: 14
                 font.weight: Font.DemiBold
                 elide: Text.ElideRight
             }
-            Rectangle {
-                readonly property bool low: view.a.battery >= 0 && view.a.battery <= 15
-                visible: view.a.battery >= 0
-                width: chipRow.implicitWidth + 16
-                height: 22
-                radius: 11
-                color: palette.base
-                Row {
-                    id: chipRow
-                    anchors.centerIn: parent
-                    spacing: 6
-                    Rectangle {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 16
-                        height: 8
-                        radius: 2
-                        color: "transparent"
-                        border.color: chipRow.parent.low ? "#ff6b6b" : palette.mid
+            Text {
+                objectName: "deviceError"
+                visible: deviceAlert.failed
+                width: parent.width
+                text: deviceAlert.errorText
+                textFormat: Text.PlainText
+                color: "#ff8a8a"
+                font.pixelSize: 12
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+            }
+            Row {
+                visible: !deviceAlert.failed
+                spacing: 8
+                Rectangle {
+                    id: batteryChip
+                    readonly property bool low: view.a.battery >= 0 && view.a.battery <= 15
+                    visible: view.a.battery >= 0
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: chipRow.implicitWidth + 16
+                    height: 22
+                    radius: 11
+                    color: palette.base
+                    Row {
+                        id: chipRow
+                        anchors.centerIn: parent
+                        spacing: 6
                         Rectangle {
-                            x: 1.5
-                            y: 1.5
-                            width: Math.max(1, (parent.width - 3) * Math.max(0, view.a.battery) / 100)
-                            height: parent.height - 3
-                            radius: 1
-                            color: chipRow.parent.low ? "#ff6b6b" : palette.windowText
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 16
+                            height: 8
+                            radius: 2
+                            color: "transparent"
+                            border.color: batteryChip.low ? "#ff6b6b" : palette.mid
+                            Rectangle {
+                                x: 1.5
+                                y: 1.5
+                                width: Math.max(1, (parent.width - 3) * Math.max(0, view.a.battery) / 100)
+                                height: parent.height - 3
+                                radius: 1
+                                color: batteryChip.low ? "#ff6b6b" : palette.windowText
+                            }
+                        }
+                        Text {
+                            objectName: "deviceBattery"
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: view.a.battery + "%"
+                            color: batteryChip.low ? "#ff8a8a" : palette.windowText
+                            font.pixelSize: 12
+                            font.features: { "tnum": 1 }
                         }
                     }
-                    Text {
-                        objectName: "deviceBattery"
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: view.a.battery + "%"
-                        color: chipRow.parent.low ? "#ff8a8a" : palette.windowText
-                        font.pixelSize: 12
-                        font.features: { "tnum": 1 }
-                    }
+                }
+                Text {
+                    objectName: "deviceState"
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: deviceAlert.on ? "Connected" : "Disconnected"
+                    color: deviceAlert.on ? "#30d158" : palette.placeholderText
+                    font.pixelSize: 12
                 }
             }
         }
         Rectangle {
             id: badge
+            objectName: "deviceBadge"
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             width: 22
             height: 22
             radius: 11
-            color: parent.on ? "#30d158" : palette.button
+            color: deviceAlert.failed ? "#ff453a" : deviceAlert.on ? "#30d158" : palette.button
             Kirigami.Icon {
+                objectName: "deviceBadgeIcon"
                 anchors.centerIn: parent
                 width: 12
                 height: 12
-                source: badge.parent.on ? "checkmark-symbolic" : "window-close-symbolic"
-                color: badge.parent.on ? "#000000" : palette.placeholderText
+                source: deviceAlert.failed ? "error-symbolic"
+                      : deviceAlert.on ? "checkmark-symbolic" : "window-close-symbolic"
+                fallback: "window-close-symbolic"
+                color: deviceAlert.failed ? "#ffffff"
+                     : deviceAlert.on ? "#000000" : palette.placeholderText
                 isMask: true
             }
         }

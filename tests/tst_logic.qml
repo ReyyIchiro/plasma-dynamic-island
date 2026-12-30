@@ -569,6 +569,15 @@ TestCase {
         compare(L.newApps(["Zoom"], ["Zoom"]), [])
     }
 
+    function test_privacy_changes() {
+        compare(JSON.stringify(L.privacyChanges([], ["Zoom"])), JSON.stringify([{ app: "Zoom", on: true }]))
+        compare(JSON.stringify(L.privacyChanges(["Zoom"], ["Zoom", "OBS"])), JSON.stringify([{ app: "OBS", on: true }]))
+        compare(JSON.stringify(L.privacyChanges(["Zoom", "OBS"], ["Zoom"])), JSON.stringify([{ app: "OBS", on: false }]))
+        compare(JSON.stringify(L.privacyChanges(["Zoom"], ["OBS"])),
+                JSON.stringify([{ app: "OBS", on: true }, { app: "Zoom", on: false }]))
+        compare(JSON.stringify(L.privacyChanges(["Zoom"], ["Zoom"])), "[]")
+    }
+
     function test_privacy_alert_size() {
         compare(L.alertSize("privacy", 32, 12), { w: 330, h: 32, r: 12 })
     }

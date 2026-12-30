@@ -1149,6 +1149,21 @@ function newApps(before, after) {
     return after.filter(name => !before.includes(name))
 }
 
+// Apps in before that are gone from after, e.g. ones that stopped recording.
+function goneApps(before, after) {
+    return before.filter(name => !after.includes(name))
+}
+
+// Microphone/camera transitions between two snapshots: [{ app, on }], starts before stops.
+function privacyChanges(before, after) {
+    const out = []
+    for (const app of newApps(before, after))
+        out.push({ app: app, on: true })
+    for (const app of goneApps(before, after))
+        out.push({ app: app, on: false })
+    return out
+}
+
 // Discord and other WebRTC apps name their audio "WEBRTC VoiceEngine", so those fall back to the program's own name.
 function streamAppName(s) {
     const props = (s && s.properties) || {}

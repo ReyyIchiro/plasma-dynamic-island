@@ -118,7 +118,11 @@ Window {
         id: btWatcher
         onDeviceChanged: d => {
             if (prefs.show.devices && !island.open)
-                root.alert(Object.assign({ kind: "device" }, d), 4000)
+                root.queueAlert(Object.assign({ kind: "device" }, d), 4000)
+        }
+        onDeviceActionFailed: (d, error) => {
+            if (prefs.show.devices && !island.open)
+                root.queueAlert(Object.assign({ kind: "device", status: "failed", error: error }, d), 5000)
         }
     }
 
@@ -151,7 +155,10 @@ Window {
             if (!SystemStatus.dndActive(fullScreen.active))
                 root.queueAlert({ kind: "job", ok: true, title: L.jobDoneTitle(job), body: job.name, folder: job.folder }, 4000)
         }
-        onFailed: (job, error) => root.queueAlert({ kind: "job", ok: false, title: L.jobFailTitle(job), body: job.name + (error ? " · " + error : ""), folder: job.folder }, 4000)
+        onFailed: (job, error) => {
+            if (!SystemStatus.dndActive(fullScreen.active))
+                root.queueAlert({ kind: "job", ok: false, title: L.jobFailTitle(job), body: job.name + (error ? " · " + error : ""), folder: job.folder }, 4000)
+        }
     }
     readonly property bool jobsOn: prefs.show.jobs
     onJobsOnChanged: if (!jobsOn) jobsModel.clear()
@@ -188,7 +195,7 @@ Window {
         return true
     }
 
-    // Job and privacy alerts wait while the panel is open or another alert is up, then play one by one.
+    // Device, job and privacy alerts wait while the panel is open or another alert is up, then play one by one.
     property var queuedAlerts: []
     function queueAlert(a, ms) {
         queuedAlerts = queuedAlerts.concat([{ alert: a, ms: ms }])
@@ -220,14 +227,14 @@ Window {
         function onAlertChanged() { root.flushAlerts() }
     }
 
-    // An alert per app that starts using the mic or camera. Before levelsReady, apps already
-    // recording at startup are only remembered.
+    // An alert per app that starts or stops using the mic or camera. Before levelsReady, apps
+    // already recording at startup are only remembered.
     property var lastMic: []
     property var lastCamera: []
     function privacyAlerts(now, last, device) {
         if (levelsReady && prefs.show.privacy && !island.open)
-            for (const app of L.newApps(last, now))
-                queueAlert({ kind: "privacy", app: app, device: device }, 3000)
+            for (const change of L.privacyChanges(last, now))
+                queueAlert({ kind: "privacy", app: change.app, device: device, on: change.on }, 3000)
         return now
     }
     Connections {

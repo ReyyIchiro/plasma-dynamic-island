@@ -100,6 +100,15 @@ void BluetoothWatcher::refresh()
 void BluetoothWatcher::applyObjects(const BluezObjects &objects)
 {
     m_objects = objects;
+    if (!m_seeded) {
+        m_seeded = true;
+        // Devices already connected at startup are the baseline, not a fresh alert.
+        for (auto it = objects.cbegin(); it != objects.cend(); ++it) {
+            const QVariantMap device = it.value().value(kDeviceIface);
+            if (!device.isEmpty())
+                m_lastConnected.insert(it.key().path(), device.value(QStringLiteral("Connected")).toBool());
+        }
+    }
 
     QString adapterPath;
     QVariantMap adapter;
@@ -196,10 +205,12 @@ void BluetoothWatcher::onPropertiesChanged(const QString &interface, const QVari
     if (connectedChange) {
         // The list follows connections; the battery arrives a moment later and refreshes again.
         refresh();
-        QTimer::singleShot(3000, this, &BluetoothWatcher::refresh);
         const bool connected = changed.value(QStringLiteral("Connected")).toBool();
-        // Battery1 shows up a moment after the connection, so give it time.
-        QTimer::singleShot(connected ? 2500 : 0, this, [this, path, connected] { report(path, connected); });
+        if (connected)
+            QTimer::singleShot(3000, this, &BluetoothWatcher::refresh);
+        // Battery1 shows up a moment after the connection, so give it time. A disconnect is
+        // reported at once; a newer change cancels this report through the per-path token.
+        scheduleReport(path, connected);
     }
 
     const bool relevant = connectedChange
@@ -216,24 +227,84 @@ void BluetoothWatcher::onPropertiesChanged(const QString &interface, const QVari
         scheduleRefresh();
 }
 
-void BluetoothWatcher::report(const QString &path, bool connected)
+void BluetoothWatcher::scheduleReport(const QString &path, bool connected)
 {
-    // By value: the battery lookup runs after this call (and the timer that made it) is gone.
+    const quint64 token = ++m_reportSeq[path];
+    // Battery1 shows up a moment after a connection, so give it time; a disconnect is immediate.
+    QTimer::singleShot(connected ? 2500 : 0, this, [this, path, token] {
+        if (m_reportSeq.value(path) == token)
+            report(path, token);
+    });
+}
+
+void BluetoothWatcher::report(const QString &path, quint64 token)
+{
     auto getAll = [path](const QString &iface) {
         auto msg = QDBusMessage::createMethodCall(kBluez, path, kProps, QStringLiteral("GetAll"));
         msg << iface;
         return QDBusConnection::systemBus().asyncCall(msg);
     };
     auto *device = new QDBusPendingCallWatcher(getAll(kDeviceIface), this);
-    connect(device, &QDBusPendingCallWatcher::finished, this, [=, this] {
+    connect(device, &QDBusPendingCallWatcher::finished, this, [this, device, path, token, getAll] {
         device->deleteLater();
-        const QVariantMap props = QDBusPendingReply<QVariantMap>(*device).value();
+        if (m_reportSeq.value(path) != token)
+            return;
+        const QDBusPendingReply<QVariantMap> reply = *device;
+        if (reply.isError()) {
+            const QString name = reply.error().name();
+            if (!name.contains(QLatin1String("UnknownObject")) && !name.contains(QLatin1String("DoesNotExist")))
+                return;
+            // The device vanished from BlueZ: that is a real disconnect if it was connected.
+            QVariantMap cached;
+            QVariantMap battery;
+            if (!deviceInfo(path, &cached, &battery))
+                return;
+            cached.insert(QStringLiteral("Connected"), false);
+            publishDevice(path, token, cached, battery);
+            return;
+        }
+        const QVariantMap props = reply.value();
+        if (!props.contains(QStringLiteral("Connected")))
+            return;
         auto *battery = new QDBusPendingCallWatcher(getAll(kBatteryIface), this);
-        connect(battery, &QDBusPendingCallWatcher::finished, this, [=, this] {
+        connect(battery, &QDBusPendingCallWatcher::finished, this, [this, battery, path, token, props] {
             battery->deleteLater();
-            Q_EMIT deviceChanged(describe(props, QDBusPendingReply<QVariantMap>(*battery).value(), connected));
+            if (m_reportSeq.value(path) != token)
+                return;
+            const QDBusPendingReply<QVariantMap> reply = *battery;
+            const QVariantMap batteryProps = reply.isError() ? QVariantMap() : reply.value();
+            publishDevice(path, token, props, batteryProps);
         });
     });
+}
+
+void BluetoothWatcher::publishDevice(const QString &path, quint64 token, const QVariantMap &device,
+                                     const QVariantMap &battery)
+{
+    if (m_reportSeq.value(path) != token)
+        return;
+    const bool connected = device.value(QStringLiteral("Connected")).toBool();
+    const auto it = m_lastConnected.constFind(path);
+    if (it != m_lastConnected.constEnd()) {
+        if (it.value() == connected)
+            return;
+    } else if (!connected) {
+        m_lastConnected.insert(path, false);
+        return;
+    }
+    m_lastConnected.insert(path, connected);
+    QVariantMap d = describe(device, battery, connected);
+    d.insert(QStringLiteral("path"), path);
+    d.insert(QStringLiteral("status"), connected ? QStringLiteral("connected") : QStringLiteral("disconnected"));
+    Q_EMIT deviceChanged(d);
+}
+
+void BluetoothWatcher::reportActionFailure(const QString &path, const QString &error)
+{
+    QVariantMap device;
+    QVariantMap battery;
+    deviceInfo(path, &device, &battery);
+    Q_EMIT deviceActionFailed(actionFailure(device, battery, path, error), error);
 }
 
 QVariantList BluetoothWatcher::connectedDevices(const BluezObjects &objects)
@@ -336,12 +407,29 @@ QVariantList BluetoothWatcher::deviceList(const BluezObjects &objects, bool powe
 
 QVariantMap BluetoothWatcher::describe(const QVariantMap &device, const QVariantMap &battery, bool connected)
 {
+    // Prefer the live BlueZ property: a delayed caller flag may describe an earlier state.
+    const bool actual = device.contains(QStringLiteral("Connected"))
+                            ? device.value(QStringLiteral("Connected")).toBool()
+                            : connected;
     return {
         {QStringLiteral("name"), deviceName(device)},
         {QStringLiteral("icon"), device.value(QStringLiteral("Icon"), QStringLiteral("bluetooth")).toString()},
-        {QStringLiteral("connected"), connected},
+        {QStringLiteral("connected"), actual},
         {QStringLiteral("battery"), battery.contains(QStringLiteral("Percentage")) ? battery.value(QStringLiteral("Percentage")).toInt() : -1},
     };
+}
+
+QVariantMap BluetoothWatcher::actionFailure(const QVariantMap &device, const QVariantMap &battery,
+                                            const QString &path, const QString &error)
+{
+    QVariantMap d = describe(device, battery, false);
+    if (d.value(QStringLiteral("name")).toString().isEmpty())
+        d.insert(QStringLiteral("name"), QStringLiteral("Bluetooth"));
+    d.insert(QStringLiteral("connected"), false);
+    d.insert(QStringLiteral("path"), path);
+    d.insert(QStringLiteral("status"), QStringLiteral("failed"));
+    d.insert(QStringLiteral("error"), error);
+    return d;
 }
 
 QString BluetoothWatcher::describeError(const QString &name, const QString &message)
@@ -349,24 +437,30 @@ QString BluetoothWatcher::describeError(const QString &name, const QString &mess
     const QString text = message.trimmed();
     if (name.isEmpty())
         return text.isEmpty() ? QStringLiteral("Bluetooth didn't answer") : text;
-    if (name.contains(QLatin1String("NotReady")))
+    // BlueZ often wraps details in org.bluez.Error.Failed; check both name and message.
+    const QString haystack = (name + QLatin1Char(' ') + text).toLower();
+    if (haystack.contains(QLatin1String("notready")))
         return QStringLiteral("Bluetooth is turned off");
-    if (name.contains(QLatin1String("NotAvailable")) || name.contains(QLatin1String("DoesNotExist")))
+    if (haystack.contains(QLatin1String("notavailable")) || haystack.contains(QLatin1String("doesnotexist")))
         return QStringLiteral("That device isn't available");
-    if (name.contains(QLatin1String("AlreadyConnected")))
+    if (haystack.contains(QLatin1String("alreadyconnected")))
         return QStringLiteral("Already connected");
-    if (name.contains(QLatin1String("NotConnected")))
+    if (haystack.contains(QLatin1String("notconnected")))
         return QStringLiteral("Not connected");
-    if (name.contains(QLatin1String("InProgress")))
+    if (haystack.contains(QLatin1String("inprogress")))
         return QStringLiteral("Bluetooth is busy; try again");
-    if (name.contains(QLatin1String("Authentication")))
+    if (haystack.contains(QLatin1String("authentication")))
         return QStringLiteral("Pairing failed; check the device");
-    if (name.contains(QLatin1String("ConnectionAttemptFailed")) || name.contains(QLatin1String("PageTimedOut")))
+    if (haystack.contains(QLatin1String("connectionattemptfailed")) || haystack.contains(QLatin1String("pagetimedout"))
+        || haystack.contains(QLatin1String("br-connection-page-timeout"))
+        || haystack.contains(QLatin1String("br-connection-profile-unavailable"))
+        || haystack.contains(QLatin1String("br-connection-create-socket"))) {
         return QStringLiteral("Could not connect to the device");
-    if (name.contains(QLatin1String("NotAuthorized")) || name.contains(QLatin1String("NotPermitted")))
+    }
+    if (haystack.contains(QLatin1String("notauthorized")) || haystack.contains(QLatin1String("notpermitted")))
         return QStringLiteral("Not allowed to control Bluetooth");
-    if (name.contains(QLatin1String("ServiceUnknown")) || name.contains(QLatin1String("NameHasNoOwner"))
-        || name.contains(QLatin1String("NoReply")) || name.contains(QLatin1String("Disconnected"))) {
+    if (haystack.contains(QLatin1String("serviceunknown")) || haystack.contains(QLatin1String("namehasnoowner"))
+        || haystack.contains(QLatin1String("noreply")) || haystack.contains(QLatin1String("disconnected"))) {
         return QStringLiteral("Bluetooth isn't available");
     }
     if (name.contains(QLatin1String("Failed")))
@@ -532,16 +626,22 @@ void BluetoothWatcher::connectDevice(const QString &path)
     if (busy())
         return;
     if (!m_present) {
-        setError(QStringLiteral("No Bluetooth adapter"));
+        const QString message = QStringLiteral("No Bluetooth adapter");
+        setError(message);
+        reportActionFailure(path, message);
         return;
     }
     if (!m_powered) {
-        setError(QStringLiteral("Bluetooth is turned off"));
+        const QString message = QStringLiteral("Bluetooth is turned off");
+        setError(message);
+        reportActionFailure(path, message);
         return;
     }
     QVariantMap device;
     if (!deviceInfo(path, &device)) {
-        setError(QStringLiteral("That device isn't available"));
+        const QString message = QStringLiteral("That device isn't available");
+        setError(message);
+        reportActionFailure(path, message);
         return;
     }
     if (device.value(QStringLiteral("Connected")).toBool())
@@ -561,11 +661,11 @@ void BluetoothWatcher::connectDevice(const QString &path)
 void BluetoothWatcher::pairThenConnect(quint64 op, const QString &path, const QString &address)
 {
     if (!validAddress(address)) {
-        finishAction(op, QStringLiteral("That device has no valid address"));
+        finishAction(op, QStringLiteral("That device has no valid address"), path);
         return;
     }
     if (m_pairProcess) {
-        finishAction(op, QStringLiteral("Bluetooth is busy; try again"));
+        finishAction(op, QStringLiteral("Bluetooth is busy; try again"), path);
         return;
     }
 
@@ -578,12 +678,12 @@ void BluetoothWatcher::pairThenConnect(quint64 op, const QString &path, const QS
     process->setArguments({QStringLiteral("--agent"), QStringLiteral("NoInputNoOutput"), QStringLiteral("--timeout"),
                            QStringLiteral("25"), QStringLiteral("pair"), address.toUpper()});
 
-    connect(process, &QProcess::errorOccurred, this, [this, op, process](QProcess::ProcessError error) {
+    connect(process, &QProcess::errorOccurred, this, [this, op, process, path](QProcess::ProcessError error) {
         if (error != QProcess::FailedToStart || m_pairProcess != process)
             return;
         m_pairProcess = nullptr;
         process->deleteLater();
-        finishAction(op, QStringLiteral("Could not start pairing"));
+        finishAction(op, QStringLiteral("Could not start pairing"), path);
     });
     connect(process, QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished), this,
             [this, op, process, path](int code, QProcess::ExitStatus status) {
@@ -624,7 +724,7 @@ void BluetoothWatcher::pairThenConnect(quint64 op, const QString &path, const QS
         } else {
             message = QStringLiteral("Could not pair with ") + labelFor(path);
         }
-        finishAction(op, message);
+        finishAction(op, message, path);
     });
 
     QTimer::singleShot(40000, this, [this, op, process] {
@@ -638,13 +738,13 @@ void BluetoothWatcher::connectNow(quint64 op, const QString &path)
 {
     auto msg = QDBusMessage::createMethodCall(kBluez, path, kDeviceIface, QStringLiteral("Connect"));
     auto *call = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(msg, 30000), this);
-    connect(call, &QDBusPendingCallWatcher::finished, this, [this, call, op] {
+    connect(call, &QDBusPendingCallWatcher::finished, this, [this, call, op, path] {
         call->deleteLater();
         if (op != m_actionOp)
             return;
         const QDBusPendingReply<> reply = *call;
         if (reply.isError()) {
-            finishAction(op, describeError(reply.error().name(), reply.error().message()));
+            finishAction(op, describeError(reply.error().name(), reply.error().message()), path);
             return;
         }
         finishAction(op);
@@ -657,7 +757,9 @@ void BluetoothWatcher::disconnectDevice(const QString &path)
         return;
     QVariantMap device;
     if (!deviceInfo(path, &device)) {
-        setError(QStringLiteral("That device isn't available"));
+        const QString message = QStringLiteral("That device isn't available");
+        setError(message);
+        reportActionFailure(path, message);
         return;
     }
     if (!device.value(QStringLiteral("Connected")).toBool())
@@ -668,27 +770,30 @@ void BluetoothWatcher::disconnectDevice(const QString &path)
     setBusy(path);
     auto msg = QDBusMessage::createMethodCall(kBluez, path, kDeviceIface, QStringLiteral("Disconnect"));
     auto *call = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(msg, 15000), this);
-    connect(call, &QDBusPendingCallWatcher::finished, this, [this, call, op] {
+    connect(call, &QDBusPendingCallWatcher::finished, this, [this, call, op, path] {
         call->deleteLater();
         if (op != m_actionOp)
             return;
         const QDBusPendingReply<> reply = *call;
         if (reply.isError()) {
-            finishAction(op, describeError(reply.error().name(), reply.error().message()));
+            finishAction(op, describeError(reply.error().name(), reply.error().message()), path);
             return;
         }
         finishAction(op);
     });
 }
 
-void BluetoothWatcher::finishAction(quint64 op, const QString &failure)
+void BluetoothWatcher::finishAction(quint64 op, const QString &failure, const QString &path)
 {
     if (op != m_actionOp)
         return;
     ++m_actionOp;
     setBusy(QString());
-    if (!failure.isEmpty())
+    if (!failure.isEmpty()) {
         setError(failure);
+        if (!path.isEmpty())
+            reportActionFailure(path, failure);
+    }
     scheduleRefresh();
     if (m_active && m_present && m_powered)
         maybeStartDiscovery();

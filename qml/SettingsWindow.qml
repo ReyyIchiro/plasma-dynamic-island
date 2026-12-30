@@ -499,8 +499,8 @@ QQC.ApplicationWindow {
                         model: [
                             { key: "levels", label: "Volume, brightness and power profile (hides Plasma's box)" },
                             { key: "notifications", label: "Notifications (hides Plasma's popups)" },
-                            { key: "privacy", label: "Microphone and camera in use" },
-                            { key: "devices", label: "Bluetooth devices connecting" },
+                            { key: "privacy", label: "Microphone and camera in use or stopped" },
+                            { key: "devices", label: "Bluetooth devices connecting, disconnecting or failing" },
                             { key: "meetings", label: "Join button for meetings" },
                             { key: "power", label: "Charger plugged in or out" },
                             { key: "jobs", label: "Downloads and file copies" },
@@ -528,8 +528,8 @@ QQC.ApplicationWindow {
                         model: [
                             { key: "levels", label: "Volume, brightness and power profile" },
                             { key: "jobs", label: "Downloads and file copies" },
-                            { key: "privacy", label: "Microphone and camera in use" },
-                            { key: "devices", label: "Bluetooth devices connecting" },
+                            { key: "privacy", label: "Microphone and camera use and release" },
+                            { key: "devices", label: "Bluetooth devices connecting or failing" },
                             { key: "power", label: "Charger plugged in or out" },
                             { key: "prayer", label: "Prayer times" },
                             { key: "allNotifications", label: "Show all notifications" }

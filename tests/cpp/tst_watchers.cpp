@@ -418,6 +418,28 @@ private Q_SLOTS:
         QCOMPARE(d.value(QStringLiteral("icon")).toString(), QStringLiteral("audio-headset"));
         QCOMPARE(d.value(QStringLiteral("battery")).toInt(), 82);
         QCOMPARE(BluetoothWatcher::describe({{QStringLiteral("Name"), QStringLiteral("Mouse")}}, {}, false).value(QStringLiteral("battery")).toInt(), -1);
+
+        // The device's real Connected property wins over a stale caller flag, so a failed or
+        // dropped connection can never be painted as a success checkmark.
+        const QVariantMap disconnected = BluetoothWatcher::describe(
+            {{QStringLiteral("Alias"), QStringLiteral("Buds")}, {QStringLiteral("Connected"), false}}, {}, true);
+        QVERIFY(!disconnected.value(QStringLiteral("connected")).toBool());
+        const QVariantMap connected = BluetoothWatcher::describe(
+            {{QStringLiteral("Alias"), QStringLiteral("Buds")}, {QStringLiteral("Connected"), true}}, {}, false);
+        QVERIFY(connected.value(QStringLiteral("connected")).toBool());
+
+        const QVariantMap failed = BluetoothWatcher::actionFailure(
+            {{QStringLiteral("Alias"), QStringLiteral("Buds")}, {QStringLiteral("Connected"), false}},
+            {{QStringLiteral("Percentage"), 40}}, QStringLiteral("/org/bluez/hci0/dev_A"),
+            QStringLiteral("Could not connect to the device"));
+        QCOMPARE(failed.value(QStringLiteral("status")).toString(), QStringLiteral("failed"));
+        QVERIFY(!failed.value(QStringLiteral("connected")).toBool());
+        QCOMPARE(failed.value(QStringLiteral("name")).toString(), QStringLiteral("Buds"));
+        QCOMPARE(failed.value(QStringLiteral("battery")).toInt(), 40);
+        QCOMPARE(failed.value(QStringLiteral("error")).toString(), QStringLiteral("Could not connect to the device"));
+        const QVariantMap unknown = BluetoothWatcher::actionFailure({}, {}, QStringLiteral("/gone"), QStringLiteral("Bluetooth is turned off"));
+        QCOMPARE(unknown.value(QStringLiteral("name")).toString(), QStringLiteral("Bluetooth"));
+        QVERIFY(!unknown.value(QStringLiteral("connected")).toBool());
     }
 
     void bluetoothDeviceList()
@@ -538,6 +560,13 @@ private Q_SLOTS:
         QCOMPARE(BluetoothWatcher::describeError(QString(), QString()), QStringLiteral("Bluetooth didn't answer"));
         QCOMPARE(BluetoothWatcher::describeError(QString(), QStringLiteral("  Something went wrong  ")), QStringLiteral("Something went wrong"));
         QCOMPARE(BluetoothWatcher::describeError(QStringLiteral("org.example.Weird"), QStringLiteral("Odd reply")), QStringLiteral("Odd reply"));
+        // BlueZ wraps detailed failures in org.bluez.Error.Failed; read the message too.
+        QCOMPARE(BluetoothWatcher::describeError(QStringLiteral("org.bluez.Error.Failed"), QStringLiteral("br-connection-page-timeout")),
+                 QStringLiteral("Could not connect to the device"));
+        QCOMPARE(BluetoothWatcher::describeError(QStringLiteral("org.bluez.Error.Failed"), QStringLiteral("br-connection-profile-unavailable")),
+                 QStringLiteral("Could not connect to the device"));
+        QCOMPARE(BluetoothWatcher::describeError(QStringLiteral("org.bluez.Error.Failed"), QStringLiteral("AuthenticationFailed")),
+                 QStringLiteral("Pairing failed; check the device"));
     }
 
     void testPlasmaSettings()

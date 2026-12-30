@@ -2,6 +2,7 @@
 
 #include <QDBusMessage>
 #include <QDBusObjectPath>
+#include <QHash>
 #include <QMap>
 #include <QObject>
 #include <QVariantList>
@@ -42,6 +43,9 @@ public:
 
     // {name, icon, connected, battery (-1 when unknown)} from org.bluez.Device1 and Battery1 properties.
     static QVariantMap describe(const QVariantMap &device, const QVariantMap &battery, bool connected);
+    // A failed connect/disconnect alert, always disconnected so no success badge can be shown.
+    static QVariantMap actionFailure(const QVariantMap &device, const QVariantMap &battery,
+                                     const QString &path, const QString &error);
     // The connected devices among BlueZ's objects.
     static QVariantList connectedDevices(const BluezObjects &objects);
     // Every device worth showing in the list: paired/trusted always, unpaired ones only while
@@ -72,7 +76,10 @@ public:
     Q_INVOKABLE void clearError();
 
 Q_SIGNALS:
+    // Actual connection state changes: {status: "connected"|"disconnected", path, ...}.
     void deviceChanged(const QVariantMap &device);
+    // A user-requested connect/disconnect did not succeed.
+    void deviceActionFailed(const QVariantMap &device, const QString &error);
     void devicesChanged();
     void allDevicesChanged();
     void adapterChanged();
@@ -86,7 +93,10 @@ private Q_SLOTS:
 
 private:
     void scheduleRefresh();
-    void report(const QString &path, bool connected);
+    void scheduleReport(const QString &path, bool connected);
+    void report(const QString &path, quint64 token);
+    void publishDevice(const QString &path, quint64 token, const QVariantMap &device, const QVariantMap &battery);
+    void reportActionFailure(const QString &path, const QString &error);
     void applyObjects(const BluezObjects &objects);
     void applyAdapter(bool present, bool powered, bool discovering);
     void rebuildAllDevices();
@@ -94,7 +104,7 @@ private:
     void stopDiscoveryNow();
     void pairThenConnect(quint64 op, const QString &path, const QString &address);
     void connectNow(quint64 op, const QString &path);
-    void finishAction(quint64 op, const QString &failure = QString());
+    void finishAction(quint64 op, const QString &failure = QString(), const QString &path = QString());
     void setBusy(const QString &path);
     void setError(const QString &message);
     bool deviceInfo(const QString &path, QVariantMap *device = nullptr, QVariantMap *battery = nullptr) const;
@@ -103,6 +113,8 @@ private:
     BluezObjects m_objects;
     QVariantList m_devices;
     QVariantList m_allDevices;
+    QHash<QString, quint64> m_reportSeq;
+    QHash<QString, bool> m_lastConnected;
     QString m_adapterPath;
     QString m_busyPath;
     QString m_error;
@@ -112,6 +124,7 @@ private:
     bool m_active = false;
     bool m_startedDiscovery = false;
     bool m_discoveryCallPending = false;
+    bool m_seeded = false;
     int m_generation = 0;
     quint64 m_actionOp = 0;
     QTimer *m_refreshTimer = nullptr;

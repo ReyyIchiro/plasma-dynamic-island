@@ -1895,12 +1895,20 @@ Item {
 
         function test_privacy_alert() {
             const { island } = make(null)
-            island.showAlert({ kind: "privacy", app: "Zoom", device: "microphone" }, 3000)
+            island.showAlert({ kind: "privacy", app: "Zoom", device: "microphone", on: true }, 3000)
             tryCompare(island, "width", 330)
             compare(findChild(island, "privacyAlertApp").text, "Zoom")
             compare(findChild(island, "privacyAlertText").text, "is using the microphone")
-            island.showAlert({ kind: "privacy", app: "Firefox", device: "camera" }, 3000)
+            compare(findChild(island, "privacyAlertIcon").source, "audio-input-microphone-symbolic")
+            island.showAlert({ kind: "privacy", app: "Zoom", device: "microphone", on: false }, 3000)
+            compare(findChild(island, "privacyAlertText").text, "stopped using the microphone")
+            compare(findChild(island, "privacyAlertIcon").source, "microphone-sensitivity-muted-symbolic")
+            island.showAlert({ kind: "privacy", app: "Firefox", device: "camera", on: true }, 3000)
             compare(findChild(island, "privacyAlertText").text, "is using the camera")
+            compare(findChild(island, "privacyAlertIcon").source, "camera-web-symbolic")
+            island.showAlert({ kind: "privacy", app: "Firefox", device: "camera", on: false }, 3000)
+            compare(findChild(island, "privacyAlertText").text, "stopped using the camera")
+            compare(findChild(island, "privacyAlertIcon").source, "camera-off-symbolic")
         }
 
         function test_internet_and_disk_alerts() {
@@ -2078,6 +2086,27 @@ Item {
             compare(findChild(island, "deviceName").text, "Galaxy Buds2")
             compare(findChild(island, "deviceBattery").text, "82%")
             compare(findChild(island, "deviceBattery").visible, true)
+            compare(findChild(island, "deviceState").text, "Connected")
+            compare(findChild(island, "deviceBadgeIcon").source, "checkmark-symbolic")
+            compare(findChild(island, "deviceError").visible, false)
+
+            island.showAlert({ kind: "device", name: "Galaxy Buds2", icon: "audio-headset",
+                               connected: false, status: "disconnected", battery: 81 }, 5000)
+            compare(findChild(island, "deviceState").text, "Disconnected")
+            compare(findChild(island, "deviceBadgeIcon").source, "window-close-symbolic")
+            compare(findChild(island, "deviceError").visible, false)
+
+            // A failed connection must show the reason and an error badge, never a checkmark.
+            island.showAlert({ kind: "device", name: "Galaxy Buds2", icon: "audio-headset",
+                               status: "failed", connected: false, battery: 81,
+                               error: "Could not connect to the device" }, 5000)
+            tryCompare(island, "height", 72)
+            compare(findChild(island, "deviceError").text, "Could not connect to the device")
+            compare(findChild(island, "deviceError").visible, true)
+            compare(findChild(island, "deviceState").visible, false)
+            compare(findChild(island, "deviceBattery").visible, false)
+            compare(findChild(island, "deviceBadgeIcon").source, "error-symbolic")
+            verify(findChild(island, "deviceBadgeIcon").source !== "checkmark-symbolic")
         }
 
         function test_profile_alert() {

@@ -1903,6 +1903,20 @@ Item {
             compare(findChild(island, "numLockAlertText").text, "Num Lock off")
         }
 
+        function test_microphone_mute_alert() {
+            const { island } = make(null)
+            island.showAlert(L.microphoneAlert(true), 3000)
+            tryCompare(island, "width", 300)
+            verify(findChild(island, "microphoneAlert").visible)
+            compare(findChild(island, "microphoneAlertText").text, "Microphone muted")
+            compare(findChild(island, "microphoneAlertIcon").source, "microphone-sensitivity-muted-symbolic")
+            compare(findChild(island, "privacyAlert").visible, false)
+            island.showAlert(L.microphoneAlert(false), 3000)
+            verify(findChild(island, "microphoneAlert").visible)
+            compare(findChild(island, "microphoneAlertText").text, "Microphone unmuted")
+            compare(findChild(island, "microphoneAlertIcon").source, "audio-input-microphone-symbolic")
+        }
+
         function test_privacy_alert() {
             const { island } = make(null)
             island.showAlert({ kind: "privacy", app: "Zoom", device: "microphone", on: true }, 3000)

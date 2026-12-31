@@ -38,8 +38,8 @@ Dynamic Island adalah panel/notch di atas layar untuk KDE Plasma 6 Wayland:
     [Applications][*] ShowPopups=false`) agar alert island menggantikannya.
 - **Fitur**: pemutar musik MPRIS + lirik + cover, timer/Pomodoro, mixer volume, notifikasi
   dan riwayatnya, clipboard history, catatan, To-Do, kalender/ICS, cuaca (Open-Meteo),
-  jadwal salat, berita gempa BMKG, Bluetooth, battery, backlight, Caps/Num Lock, update
-  `checkupdates`, dan jam tangan sistem.
+  jadwal salat, berita gempa BMKG, Bluetooth, battery, backlight, Caps/Num Lock, mute/unmute
+  mikrofon, update `checkupdates`, dan jam tangan sistem.
 - **Data lokal**:
   - `~/.config/dynamic-island.conf` — pengaturan QML, termasuk URL iCal rahasia.
   - `~/.local/share/dynamic-island/clipboard/` — `history.json` + PNG gambar clipboard.
@@ -119,17 +119,17 @@ Semua perubahan lokal ditulis dalam commit terpisah di atas upstream. Ringkasnya
 6. **Alert power profile Plasma di notch** (`src/powerprofilewatcher.{h,cpp}`, `qml/Main.qml`,
    `qml/AlertView.qml`, `qml/logic.js`)
    - Plasma menampilkan OSD saat profil daya diganti lewat shortcut `Meta+B` atau applet
-     baterai. Karena island menggantikan OSD Plasma (`Show → Volume, brightness and power
-     profile`), OSD itu ikut tersembunyi.
+     baterai. Karena island menggantikan OSD Plasma (`Show → Volume, brightness, microphone mute
+     and power profile`), OSD itu ikut tersembunyi.
    - `PowerProfileWatcher` memantau read-only panggilan D-Bus
      `org.kde.osdService.powerProfileChanged` ke `org.kde.plasmashell` lewat koneksi monitor
      libdbus terpisah (tidak pernah mengirim pesan atau mengubah profil). Permintaan OSD dari
      shortcut/applet diteruskan ke QML sebagai alert `profile` kompak 300×`barHeight` dengan
      ikon dan warna mengikuti tema island: Power Saver (hijau), Balanced (biru), Performance
      (oranye).
-   - Alert mengikuti pengaturan `Show → Volume, brightness and power profile` dan
-     `Over full-screen apps → Volume, brightness and power profile`. Jika OSD Plasma
-     dikembalikan (`Show` dimatikan), alert island tidak ditampilkan agar tidak dobel; OSD
+   - Alert mengikuti pengaturan `Show → Volume, brightness, microphone mute and power profile`
+     dan `Over full-screen apps → Volume, brightness, microphone mute and power profile`. Jika
+     OSD Plasma dikembalikan (`Show` dimatikan), alert island tidak ditampilkan agar tidak dobel; OSD
      Plasma yang muncul. Perubahan profil dari skrip (`powerprofilesctl set ...`) memang tidak
      meminta OSD, jadi tidak ditampilkan oleh island. Jika koneksi monitor gagal atau Plasma
      mengubah panggilan OSD-nya, watcher hanya berhenti diam-diam tanpa mengganggu island.
@@ -222,7 +222,22 @@ Semua perubahan lokal ditulis dalam commit terpisah di atas upstream. Ringkasnya
       volume tidak berubah, notifikasi pendek tetap ringkas, `openOnHover` menunggu, serta
       `alertSize`/`notificationLayout`; tidak ada timer/polling baru (hanya `WheelHandler`
       event-driven saat overflow) atau perubahan C++/D-Bus/config.
-12. **Test**: `tests/cpp/tst_instanceguard.cpp` dan `tests/cpp/tst_wifinetworks.cpp` baru; test
+12. **Alert mute/unmute mikrofon dari tombol keyboard** (`qml/Main.qml`, `qml/AlertView.qml`,
+    `qml/logic.js`, `qml/SettingsWindow.qml`, `tests/tst_logic.qml`, `tests/tst_island.qml`,
+    `tests/tst_settings.qml`)
+    - Tombol mute mikrofon laptop dan shortcut audio Plasma mengubah `muted` pada source input
+      default (`SoundSource.defaultInput`). `Main.qml` mendengarkan `onMutedChanged` dan
+      menampilkan `L.microphoneAlert(muted)` selama 1500 ms lewat `root.alert()` hanya bila
+      `levelsReady && prefs.show.levels && !island.open`; alert memakai kind `microphone`.
+    - `AlertView.qml` menampilkan `microphoneAlert` kompak 300 × `barHeight`: ikon
+      `microphone-sensitivity-muted-symbolic` warna amber (`#ff9f0a`) + teks "Microphone muted",
+      atau `audio-input-microphone-symbolic` warna hijau (`#30d158`) + teks "Microphone unmuted".
+      Alert dianggap level-style (dibuang saat alert adzan tampil) dan mengikuti gating
+      full-screen `prefs.fullScreen.levels` lewat `L.fullScreenAllowed`.
+    - Label pengaturan dan pencarian diubah menjadi **Volume, brightness, microphone mute and
+      power profile**. Perilaku tetap event-driven (tanpa timer/polling baru), tanpa perubahan
+      C++/D-Bus/config key/identitas upstream.
+13. **Test**: `tests/cpp/tst_instanceguard.cpp` dan `tests/cpp/tst_wifinetworks.cpp` baru; test
    PlasmaSettings (pilihan pengguna, pemulihan setelah "crash", OSD yang sudah off), test
    permission folder/file, test quoting autostart, test `PowerProfileWatcher`, test
    `WifiNetworks` (validasi password/keamanan, settings, dedup, error, format wire D-Bus), test
@@ -233,8 +248,9 @@ Semua perubahan lokal ditulis dalam commit terpisah di atas upstream. Ringkasnya
    kembali); test QML untuk ukuran/isi alert `profile`, popup Wi-Fi/Bluetooth, tombol cepat, dan
    tinggi popup tanpa keluar kanvas; test QML glance/panel clock mengikuti `WallClock` dan test C++
    aktivasi/resync/periodik `WallClock`; test QML alert notifikasi (nama aplikasi, penanda
-   urgensi, isi tidak menabrak divider/tombol) dan tombol Clear all riwayat (total 16 CTest
-   target, 24 file QML, 15 test C++).
+   urgensi, isi tidak menabrak divider/tombol), alert mute/unmute mikrofon (`test_microphone_alert`
+   dan `test_microphone_mute_alert`), dan tombol Clear all riwayat (total 16 CTest target, 24 file
+   QML, 15 test C++).
 
 ## 3. Build, test, dan install lokal
 

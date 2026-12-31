@@ -112,6 +112,8 @@ TestCase {
         const { win } = make()
         win.query = "brightness volume"
         verify(win.results.some(r => r.pageTitle === "Alerts" && r.label.indexOf("Volume, brightness") === 0))
+        win.query = "microphone mute"
+        verify(win.results.some(r => r.pageTitle === "Alerts" && r.label.indexOf("Volume, brightness, microphone mute") === 0))
         // A page's name counts as part of each of its settings.
         win.query = "weather fahrenheit"
         verify(win.results.length > 0)

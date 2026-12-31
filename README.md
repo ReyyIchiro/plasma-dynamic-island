@@ -4,7 +4,7 @@ A personal, hardened fork of **Dynamic Island for KDE Plasma 6 on Wayland**, mai
 [ReyyIchiro](https://github.com/ReyyIchiro).
 
 The island is a notch (or a floating pill) at the top of the screen. It shows what is playing,
-replaces Plasma's volume, brightness and power-profile OSD and notification popups when enabled,
+replaces Plasma's volume, brightness, microphone-mute and power-profile OSD and notification popups when enabled,
 and opens into a panel with a calendar, weather, prayer times, timer, sound mixer, notifications,
 to-do list, system monitor, clipboard history, notes, quick links and a few utilities.
 
@@ -54,8 +54,14 @@ Only the repository name differs (`plasma-dynamic-island`); the installed app is
   `org.kde.osdService.powerProfileChanged` OSD calls (for example the `Meta+B` shortcut or the
   battery applet) and mirrors them as a compact **Power Saver**, **Balanced** or **Performance**
   alert. It follows the same alert and full-screen preferences as volume/brightness; turning the
-  **Show → Volume, brightness and power profile** category off disables the mirrored alert.
-  Direct `powerprofilesctl set ...` changes do not request an OSD and are not mirrored.
+  **Show → Volume, brightness, microphone mute and power profile** category off disables the
+  mirrored alert. Direct `powerprofilesctl set ...` changes do not request an OSD and are not
+  mirrored.
+- **Microphone mute alert:** pressing the laptop's microphone mute key (or Plasma's audio
+  shortcut) toggles the default input source and shows a compact **Microphone muted** or
+  **Microphone unmuted** alert with its own icon and colour. It follows the same
+  **Show → Volume, brightness, microphone mute and power profile** and full-screen preferences as
+  volume/brightness, and stays quiet while the panel is open or during startup.
 - **Wi-Fi and Bluetooth lists:** left-clicking the **Wi-Fi** or **Bluetooth** quick button opens a
   device-style popup in the island; right-clicking either button still toggles its radio. The
   Wi-Fi list supports scanning, joining networks (with an inline password prompt for new or
@@ -173,9 +179,11 @@ same page.
 
 Short alerts appear in the pill for:
 
-- Volume, brightness, power-profile changes (`Meta+B` or battery applet), Caps Lock and Num Lock.
-  When **Show → Volume, brightness and power profile** is enabled, these replace Plasma's own
-  on-screen box; the fork restores Plasma's original OSD setting when the island is stopped.
+- Volume, brightness, microphone mute/unmute (for example the laptop's mic-mute key or Plasma's
+  audio shortcut), power-profile changes (`Meta+B` or battery applet), Caps Lock and Num Lock.
+  When **Show → Volume, brightness, microphone mute and power profile** is enabled, these replace
+  Plasma's own on-screen box; the fork restores Plasma's original OSD setting when the island is
+  stopped.
 - Notifications, replacing Plasma's popups when enabled. Each alert shows the app's icon and
   name, the title and body, and a red marker for critical notifications. Long titles and bodies
   are elided while the alert is collapsed; hover the alert to read the full text wrapped neatly
@@ -208,8 +216,8 @@ which kinds to save, and individual apps can be changed under **Settings → Ale
 
 During a game or film on the island's screen, the pill tucks into a thin sliver at the top edge.
 Alerts still pop up briefly; **Settings → Alerts → Over full-screen apps** decides which ones pass
-through (volume/brightness/power profile, downloads/copies, microphone/camera, Bluetooth devices,
-charger, prayer times). Notifications appear there only if they are critical or come from an app
+through (volume/brightness/microphone mute/power profile, downloads/copies, microphone/camera,
+Bluetooth devices, charger, prayer times). Notifications appear there only if they are critical or come from an app
 on your urgent list, unless **Show all notifications** is enabled; event, earthquake, internet,
 VPN and system-health alerts are not gated by that section.
 

@@ -497,7 +497,7 @@ QQC.ApplicationWindow {
                     Layout.fillWidth: true
                     Repeater {
                         model: [
-                            { key: "levels", label: "Volume, brightness and power profile (hides Plasma's box)" },
+                            { key: "levels", label: "Volume, brightness, microphone mute and power profile (hides Plasma's box)" },
                             { key: "notifications", label: "Notifications (hides Plasma's popups)" },
                             { key: "privacy", label: "Microphone and camera in use or stopped" },
                             { key: "devices", label: "Bluetooth devices connecting, disconnecting or failing" },
@@ -526,7 +526,7 @@ QQC.ApplicationWindow {
                     Item { Kirigami.FormData.isSection: true }
                     Repeater {
                         model: [
-                            { key: "levels", label: "Volume, brightness and power profile" },
+                            { key: "levels", label: "Volume, brightness, microphone mute and power profile" },
                             { key: "jobs", label: "Downloads and file copies" },
                             { key: "privacy", label: "Microphone and camera use and release" },
                             { key: "devices", label: "Bluetooth devices connecting or failing" },

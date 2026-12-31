@@ -1069,6 +1069,7 @@ function fullScreenAllowed(a, f) {
     switch (a.kind) {
     case "volume":
     case "brightness":
+    case "microphone":
     case "capslock":
     case "numlock":
     case "profile": return !!f.levels
@@ -1211,6 +1212,15 @@ function privacyText(mic, camera) {
     if (camera.length)
         parts.push("Camera: " + camera.join(", "))
     return parts.join(" · ")
+}
+
+// The hardware microphone mute key and volume applets mute the default input source.
+function microphoneAlert(muted) {
+    return { kind: "microphone", muted: !!muted }
+}
+
+function microphoneText(muted) {
+    return muted ? "Microphone muted" : "Microphone unmuted"
 }
 
 // Jobs are the progress reports apps send to Plasma's job tracker; each update carries only what changed.

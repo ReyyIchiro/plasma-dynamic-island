@@ -94,7 +94,7 @@ saat ini. Tujuannya agar AI agent memahami alur sebelum mengubah apa pun. Aturan
 | `qml/QuickButtons.qml` | Tombol cepat Battery/Volume/Wi-Fi/Bluetooth/DND/Awake/Screenshot/Lock; klik kiri Wi-Fi/Bluetooth membuka popup daftar, klik kanan toggle radio lewat `SystemStatus`; `status`/backend dapat diinjeksi untuk test; mengekspos `popupBottom` agar panel memberi ruang |
 | `qml/WifiPopup.qml` | Popup daftar jaringan Wi-Fi: radio + scan/refresh di header, baris connected/saved/security/sinyal, connect/disconnect, form password inline (`TextInput` echoMode Password) yang meminta keyboard Island dan dibuang saat popup ditutup, error terbatas 4 baris, list maks 220 px |
 | `qml/BluetoothDevices.qml` | Popup daftar perangkat Bluetooth: radio + scan di header, baris connected/paired/available dengan battery/RSSI, tombol Pair/Connect/Disconnect, indikator sibuk, hint adapter mati/tidak ada, error terbatas 4 baris, list maks 220 px |
-| `qml/AlertView.qml` | Render semua jenis alert di pill tertutup: volume/brightness, profile, notifikasi, job, power/charger, privacy, event, quake, vpn, memory/heat, internet, disk, color, capslock/numlock, prayer, dll. Alert notifikasi memakai tile ikon, nama aplikasi + `now`, judul/isi, penanda urgensi, divider, dan tombol pill; saat hover judul/isi membungkus penuh, kartu dibatasi `maxHeight`, dan konten yang melebihi tinggi digulir (`scrollY`, `notificationScrollbar`, `WheelHandler`). Semua elemen penting memakai `objectName` untuk test |
+| `qml/AlertView.qml` | Render semua jenis alert di pill tertutup: volume/brightness, microphone mute/unmute, profile, notifikasi, job, power/charger, privacy, event, quake, vpn, memory/heat, internet, disk, color, capslock/numlock, prayer, dll. Alert notifikasi memakai tile ikon, nama aplikasi + `now`, judul/isi, penanda urgensi, divider, dan tombol pill; saat hover judul/isi membungkus penuh, kartu dibatasi `maxHeight`, dan konten yang melebihi tinggi digulir (`scrollY`, `notificationScrollbar`, `WheelHandler`). Semua elemen penting memakai `objectName` untuk test |
 | `qml/NotificationsTab.qml` | Riwayat notifikasi tersimpan per aplikasi: header dengan badge baru/all seen dan tombol pill Clear all, kartu aplikasi dua kolom (ikon, nama, badge jumlah), baris dengan titik baru, judul, isi, waktu, tombol hapus saat hover, serta empty state; mengirim `openRequested`/`removeRequested`/`clearRequested` |
 | `qml/logic.js` | Fungsi murni: ukuran alert `alertSize()`, tata letak notifikasi hover `notificationLayout()`, state island `islandState()`, gating fullscreen `fullScreenAllowed()`, mapping profile `powerProfile()`, pilihan monitor `screenChoices()`/`screenConnected()`, parsing/format/helpers, tema `themeColors()` dll. |
 | `qml/Prefs.qml` | Skema setting (`QtCore.Settings` di `~/.config/dynamic-island.conf`): defaults, kategori `style`, `shape`, `behaviour`, `display`, `calendar`, `weather`, `prayer`, `quickButtons`, `idle`, `show`, `history`, `fullScreen`, `tools`, `panel`; `reset()` |
@@ -356,7 +356,7 @@ event / watcher / timer
         ├─ cek setting fitur terkait (prefs.show.*, dll)
         ├─ cek panel terbuka (island.open) untuk alert yang tidak boleh dobel
         ├─ DND (SystemStatus.dndActive(fullScreen.active)) untuk notifikasi/job/event tertentu
-        ├─ prayer alert aktif? level-style kinds (volume, brightness, capslock, numlock, profile)
+        ├─ prayer alert aktif? level-style kinds (volume, brightness, microphone, capslock, numlock, profile)
         │  dibuang; alert lain di-queue; prayer diutamakan
         ▼
 root.alert(a, ms)
@@ -370,13 +370,13 @@ AlertView.qml render sesuai a.kind
 Perilaku kunci:
 
 - `L.fullScreenAllowed(a, f)`:
-  - `volume`, `brightness`, `capslock`, `numlock`, `profile` → `f.levels`
+  - `volume`, `brightness`, `microphone`, `capslock`, `numlock`, `profile` → `f.levels`
   - `job` → `f.jobs`; `privacy` → `f.privacy`; `device` → `f.devices`; `power` → `f.power`;
     `prayer` → `f.prayer`; `notification` → `allNotifications` atau urgent/keys/meeting
     (lihat implementasi `logic.js`); `event`/`quake`/`vpn`/`internet`/`disk`/`memory`/`heat`/`color`/
     `prayerSoon` dll mengikuti aturan masing-masing di `logic.js`.
 - Alert yang masuk saat alert `prayer` masih tampil: alert level-style (`volume`, `brightness`,
-  `capslock`, `numlock`, `profile`) dibuang karena akan basi; alert lain diantrikan.
+  `microphone`, `capslock`, `numlock`, `profile`) dibuang karena akan basi; alert lain diantrikan.
 - `root.alert()` menolak alert yang tidak diizinkan saat fullscreen; alert lain yang diqueue
   `flushAlerts()` mencoba lagi sampai berhasil/dibuang.
 - Alert power profile (`PowerProfileWatcher`):
@@ -386,6 +386,11 @@ Perilaku kunci:
   - alert kind `"profile"` dirender `profileAlert` di `AlertView.qml`.
 - Alert volume/brightness: `showLevel()` mensyaratkan `levelsReady` (timer 3 detik setelah start
   agar burst startup tidak memunculkan alert), `prefs.show.levels`, `!island.open`.
+- Alert mikrofon mute/unmute: `Connections` pada `soundSource.defaultInput` (`onMutedChanged`)
+  memanggil `root.alert(L.microphoneAlert(muted), 1500)` hanya jika `levelsReady`,
+  `prefs.show.levels`, dan `!island.open`. Sumber event adalah properti `muted` pada
+  `PulseObject` source input default (`org.kde.plasma.private.volume`), yang berubah saat tombol
+  mute mikrofon laptop atau shortcut audio Plasma ditekan; tidak ada timer/polling baru.
 - Alert Caps/Num Lock: `CapsLockWatcher` enabled oleh `prefs.show.levels`, butuh `levelsReady`,
   `!island.open`.
 - Notifikasi: `NotificationWatcher.onNotified` selalu menyimpan history (jika history save),
@@ -421,13 +426,17 @@ Ukuran berasal dari `L.alertSize(kind, barHeight, radius, a, notificationHeight)
 - `privacy`, `internet`, `disk`, `event`, `quake`, `vpn`, `memory`, `heat`: 330 × `barHeight`;
   `privacy` memakai `on` (`is using` / `stopped using`) dengan ikon mikrofon/kamera menyala atau
   mute/off.
+- `microphone`: 300 × `barHeight`, ikon `microphone-sensitivity-muted-symbolic` amber
+  (`#ff9f0a`) + "Microphone muted" atau `audio-input-microphone-symbolic` hijau (`#30d158`) +
+  "Microphone unmuted"; `muted` boolean.
 - `profile`: 300 × `barHeight`, ikon berwarna + label + hint "Power profile"; durasi 2200 ms.
 - Semua kind lain (termasuk `volume`, `brightness`, `power`, `capslock`, `numlock`, `color`,
   `prayer`, `prayerSoon`): 300 × `barHeight`.
-- Durasi dari pemanggil di `Main.qml`: `volume`/`brightness`/`capslock`/`numlock` 1500 ms;
-  `power` 3000 ms; `privacy` 3000 ms; `vpn` on 3000 ms / off 4000 ms; `internet` up 2500 ms /
-  down 4000 ms; `disk` 5000 ms; `memory`/`heat` 6000 ms; `event`/`quake` 8000 ms; `prayerSoon`
-  5000 ms; `prayer` 600000 ms saat adzan berbunyi (tanpa suara 5000 ms); `color` 2500 ms.
+- Durasi dari pemanggil di `Main.qml`: `volume`/`brightness`/`microphone`/`capslock`/`numlock`
+  1500 ms; `power` 3000 ms; `privacy` 3000 ms; `vpn` on 3000 ms / off 4000 ms; `internet` up
+  2500 ms / down 4000 ms; `disk` 5000 ms; `memory`/`heat` 6000 ms; `event`/`quake` 8000 ms;
+  `prayerSoon` 5000 ms; `prayer` 600000 ms saat adzan berbunyi (tanpa suara 5000 ms); `color`
+  2500 ms.
 - Semua label/teks harus memakai elide/batas lebar agar tidak merusak layout pill.
 
 ### 6.6 Alert dan riwayat notifikasi (`AlertView.qml`, `NotificationsTab.qml`)
@@ -467,8 +476,9 @@ Ukuran berasal dari `L.alertSize(kind, barHeight, radius, a, notificationHeight)
 
 ### 7.1 Suppression OSD/popup Plasma (`PlasmaSettings`)
 
-Tujuan: saat `Show → levels` aktif, island menggantikan kotak OSD volume/brightness/power profile
-Plasma; saat `Show → notifications` aktif, island menggantikan popup notifikasi Plasma. Tetapi
+Tujuan: saat `Show → levels` aktif, island menggantikan kotak OSD volume/brightness/microphone
+mute/power profile Plasma; saat `Show → notifications` aktif, island menggantikan popup
+notifikasi Plasma. Tetapi
 setting asli pengguna **tidak boleh hilang**.
 
 - State recovery default: `~/.local/share/dynamic-island/plasma-state.json` (folder parent
@@ -556,7 +566,9 @@ terkait tidak fatal).
 
 - `qml/MprisPlayers.qml` satu-satunya pengguna `org.kde.plasma.private.mpris`.
 - `qml/SoundSource.qml` memakai `org.kde.plasma.private.volume`; hanya memonitor mic saat tab
-  mixer terlihat (`monitorMic`), hanya output saat `wantsLevel` dan bars live.
+  mixer terlihat (`monitorMic`), hanya output saat `wantsLevel` dan bars live. `defaultInput`
+  juga dipakai `Main.qml` untuk mendeteksi perubahan `muted` source input default dari tombol
+  mute mikrofon laptop atau shortcut audio Plasma.
 - `MprisSeeks` (`src/mpriseeks.{h,cpp}`) melengkapi posisi player lewat D-Bus MPRIS: mendengar
   `Seeked`, lalu async `Properties.Get` untuk `Identity`/`Metadata`/`Position`; cache service per
   `identity + title`, tidak memblokir UI.
@@ -729,7 +741,8 @@ MAC tervalidasi; connect/disconnect memakai D-Bus BlueZ.
   - `tests/tst_logic.qml` — fungsi murni `logic.js`: mapping, ukuran alert, gating fullscreen,
     parsing, tema, kontras, kontrak data, dll.
   - `tests/tst_island.qml` — perilaku visual/state Island dengan fake player/timer, termasuk
-    ukuran & isi alert (mis. `test_profile_alert`) menggunakan `objectName`, hover notifikasi
+    ukuran & isi alert (mis. `test_profile_alert`, `test_microphone_mute_alert`) menggunakan
+    `objectName`, hover notifikasi
     panjang (ekspansi, tombol aksi, clamp + scroll tanpa volume, notifikasi pendek tetap ringkas,
     `openOnHover` menunggu), hover popup quick Wi-Fi/Bluetooth yang menjaga panel tetap terbuka,
     pembersihan hover saat popup ditutup, dan palette popup quick yang mengikuti tema/custom
@@ -824,8 +837,8 @@ MAC tervalidasi; connect/disconnect memakai D-Bus BlueZ.
   karena itu tidak dimirror oleh island (hanya OSD request dari shortcut/battery applet).
 - `alertSize("profile")` 300×barHeight sengaja sama dengan volume/brightness; label/hint harus
   tetap muat di ukuran itu dan di semua tema (`themeColors`).
-- Alerts level-style (`volume`, `brightness`, `capslock`, `numlock`, `profile`) dibuang saat alert
-  adzan aktif agar tidak tampil basi; alert lain diantrikan.
+- Alerts level-style (`volume`, `brightness`, `microphone`, `capslock`, `numlock`, `profile`)
+  dibuang saat alert adzan aktif agar tidak tampil basi; alert lain diantrikan.
 - `PlasmaSettings::suppressPopups()` hanya menangani app yang sudah punya group di
   `plasmanotifyrc` saat start; app baru ditangani saat notifikasi pertamanya lewat
   `hidePopupsFor()` (popup pertama bisa masih muncul sesaat).

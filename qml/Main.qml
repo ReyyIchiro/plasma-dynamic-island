@@ -182,7 +182,7 @@ Window {
     function alert(a, ms) {
         // The prayer alert keeps the pill while it shows: others wait, and level boxes would be stale by then.
         if (island.alert && island.alert.kind === "prayer" && a.kind !== "prayer") {
-            if (["volume", "brightness", "capslock", "numlock", "profile"].includes(a.kind))
+            if (["volume", "brightness", "microphone", "capslock", "numlock", "profile"].includes(a.kind))
                 return false
             queuedAlerts = queuedAlerts.concat([{ alert: a, ms: ms }])
             return true
@@ -433,6 +433,15 @@ Window {
         target: soundSource.defaultOutput
         function onVolumeChanged() { root.showLevel("volume", soundSource.defaultOutput.volume / 65536 * 100, soundSource.defaultOutput.muted) }
         function onMutedChanged() { root.showLevel("volume", soundSource.defaultOutput.volume / 65536 * 100, soundSource.defaultOutput.muted) }
+    }
+    // The laptop's mic-mute key and Plasma's audio shortcuts toggle the default input source,
+    // which used to be silent while the island owns Plasma's OSD box.
+    Connections {
+        target: soundSource.defaultInput
+        function onMutedChanged() {
+            if (root.levelsReady && prefs.show.levels && !island.open && soundSource.defaultInput)
+                root.alert(L.microphoneAlert(soundSource.defaultInput.muted), 1500)
+        }
     }
 
     TimerModel {

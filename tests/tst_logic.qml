@@ -144,6 +144,7 @@ TestCase {
         compare(L.alertSize("job", 32, 12), { w: 400, h: 64, r: 22 })
         compare(L.alertSize("device", 32, 12), { w: 330, h: 72, r: 24 })
         compare(L.alertSize("profile", 32, 12), { w: 300, h: 32, r: 12 })
+        compare(L.alertSize("microphone", 32, 12), { w: 300, h: 32, r: 12 })
     }
 
     function test_notification_layout() {
@@ -187,6 +188,13 @@ TestCase {
         compare(L.privacyText(["Discord"], []), "Microphone: Discord")
         compare(L.privacyText(["Discord", "OBS"], ["brave"]), "Microphone: Discord, OBS · Camera: brave")
         compare(L.privacyText([], []), "")
+    }
+
+    function test_microphone_alert() {
+        compare(L.microphoneAlert(true), { kind: "microphone", muted: true })
+        compare(L.microphoneAlert(false), { kind: "microphone", muted: false })
+        compare(L.microphoneText(true), "Microphone muted")
+        compare(L.microphoneText(false), "Microphone unmuted")
     }
 
     function test_format_time() {
@@ -563,7 +571,9 @@ TestCase {
         verify(L.fullScreenAllowed({ kind: "capslock" }, f))
         verify(L.fullScreenAllowed({ kind: "numlock" }, f))
         verify(L.fullScreenAllowed({ kind: "profile" }, f))
+        verify(L.fullScreenAllowed({ kind: "microphone" }, f))
         verify(!L.fullScreenAllowed({ kind: "profile" }, Object.assign({}, f, { levels: false })))
+        verify(!L.fullScreenAllowed({ kind: "microphone" }, Object.assign({}, f, { levels: false })))
         verify(!L.fullScreenAllowed({ kind: "privacy" }, f))
         verify(!L.fullScreenAllowed({ kind: "power" }, f))
         verify(L.fullScreenAllowed({ kind: "color" }, f))

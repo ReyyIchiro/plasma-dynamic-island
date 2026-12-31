@@ -688,6 +688,34 @@ Item {
     }
 
     Row {
+        id: microphoneRow
+        objectName: "microphoneAlert"
+        visible: view.a.kind === "microphone"
+        anchors.centerIn: parent
+        spacing: 8
+        readonly property bool muted: !!view.a.muted
+
+        Kirigami.Icon {
+            objectName: "microphoneAlertIcon"
+            anchors.verticalCenter: parent.verticalCenter
+            width: 16
+            height: 16
+            source: microphoneRow.muted ? "microphone-sensitivity-muted-symbolic" : "audio-input-microphone-symbolic"
+            fallback: "audio-input-microphone-symbolic"
+            color: microphoneRow.muted ? "#ff9f0a" : "#30d158"
+            isMask: true
+        }
+        Text {
+            objectName: "microphoneAlertText"
+            anchors.verticalCenter: parent.verticalCenter
+            text: L.microphoneText(microphoneRow.muted)
+            color: palette.windowText
+            font.pixelSize: 13
+            font.weight: Font.DemiBold
+        }
+    }
+
+    Row {
         id: privacyRow
         objectName: "privacyAlert"
         visible: view.a.kind === "privacy"

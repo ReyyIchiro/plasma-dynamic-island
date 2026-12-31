@@ -24,6 +24,38 @@ Log perubahan fork pribadi `ReyyIchiro/plasma-dynamic-island` (di atas upstream
 
 ---
 
+## 2026-12-31 — feat: show microphone mute and unmute alerts
+
+- **Perubahan:** `qml/logic.js` menambah `microphoneAlert(muted)`/`microphoneText(muted)`,
+  memasukkan kind `microphone` ke `fullScreenAllowed()` (gating `f.levels`), dan
+  `alertSize()` memakai ukuran kompak 300 × `barHeight`. `qml/Main.qml` mendengarkan
+  `onMutedChanged` pada `soundSource.defaultInput` dan menampilkan alert 1500 ms lewat
+  `root.alert()` hanya jika `levelsReady && prefs.show.levels && !island.open`; alert mikrofon
+  juga dianggap level-style dan dibuang saat alert adzan sedang tampil. `qml/AlertView.qml`
+  merender `microphoneAlert` dengan ikon `microphone-sensitivity-muted-symbolic` amber
+  (`#ff9f0a`) + teks "Microphone muted" atau `audio-input-microphone-symbolic` hijau (`#30d158`)
+  + teks "Microphone unmuted". `qml/SettingsWindow.qml` memperbarui label kategori menjadi
+  "Volume, brightness, microphone mute and power profile". Test regresi baru:
+  `test_microphone_alert` dan gating fullscreen di `tests/tst_logic.qml`,
+  `test_microphone_mute_alert` di `tests/tst_island.qml`, serta pencarian label baru di
+  `tests/tst_settings.qml` (sempat gagal sebelum implementasi).
+- **Alasan/dampak:** tombol mute mikrofon laptop dan shortcut audio Plasma mengubah `muted`
+  pada source input default; karena island menggantikan OSD Plasma saat kategori levels aktif,
+  perubahan itu sebelumnya tidak menampilkan apa pun. Alert kini muncul event-driven tanpa
+  timer/polling baru, mengikuti setting tampil/fullscreen yang sama dengan volume, dan tidak
+  mengubah C++/D-Bus/config key/identitas upstream.
+- **Dokumen diperbarui:** `docs/ARCHITECTURE.md`, `README.md`, `FORK.md`, `docs/CHANGELOG.md`.
+- **Verifikasi:** `cmake --build build -j$(nproc)` lulus; targeted offscreen `tst_logic.qml`
+  **111/111 lulus**, `tst_settings.qml` **18/18 lulus**, `tst_island.qml` **156/156 lulus**;
+  CTest penuh lewat
+  `systemd-run --user --wait --pipe --collect -q -p WorkingDirectory=... ctest --test-dir build --output-on-failure`
+  **16/16 lulus**; `git diff --check` bersih. Install ulang setelah stop normal unit autostart
+  lalu start: service `active/running` (MainPID 88366), journal `-p warning` kosong, D-Bus
+  `io.github.alnyz.DynamicIsland` milik PID 88366, `plasmarc [OSD] Enabled=false`,
+  `plasma-state.json` mode `600`.
+
+---
+
 ## 2026-12-30 — feat: expand long notification alerts on hover
 
 - **Perubahan:** `qml/logic.js` menambah `notificationLayout(textHeight, hasButtons, maxHeight)`
